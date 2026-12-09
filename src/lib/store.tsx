@@ -301,8 +301,20 @@ function useFirebaseStore(notify: (m: string) => void): Base {
         "auth/weak-password": "Use at least 6 characters for your password.",
         "auth/invalid-email": "Check the email address.",
         "auth/popup-closed-by-user": "Google sign-in was closed.",
+        "auth/cancelled-popup-request": "Google sign-in was closed.",
+        "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups for this site and try again.",
+        "auth/user-not-found": "No account with that email yet. Create one instead.",
+        "auth/wrong-password": "That email and password don't match.",
+        "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.",
+        "auth/network-request-failed": "No connection. Check your internet and try again.",
+        // Setup problems: shown so the Ventiy team can fix the Firebase project quickly.
+        "auth/operation-not-allowed": "This sign-in method isn't switched on yet (Firebase → Authentication → Sign-in method).",
+        "auth/configuration-not-found": "Sign-in isn't set up yet (Firebase → Authentication → Get started).",
+        "auth/unauthorized-domain": "This web address isn't allowed to sign in yet (Firebase → Authentication → Settings → Authorized domains).",
+        "auth/invalid-api-key": "The Firebase API key in Vercel is wrong. Check VITE_FIREBASE_API_KEY.",
+        "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "The Firebase API key in Vercel is wrong. Check VITE_FIREBASE_API_KEY.",
       };
-      throw new Error(map[code] || "Something went wrong. Please try again.");
+      throw new Error(map[code] || `Something went wrong (${code || "unknown error"}). Please try again.`);
     };
     return {
       mode: "firebase",
