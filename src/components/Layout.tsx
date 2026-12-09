@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useTheme } from "../lib/theme";
 import { useStore } from "../lib/store";
 import { initials } from "../lib/util";
 import { Gate } from "./Gate";
@@ -21,6 +22,7 @@ const NAV = [
 
 export function Layout() {
   const s = useStore();
+  const [theme, toggleTheme] = useTheme();
   const [help, setHelp] = useState(false);
   const [rel, setRel] = useState(false);
   const loc = useLocation();
@@ -54,6 +56,9 @@ export function Layout() {
             ))}
           </nav>
           <div className="tools">
+            <button className="theme-sw" type="button" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}>
+              {theme === "dark" ? "☀️" : "🌙"}
+            </button>
             <Soundscape />
             <button className="btn hot" type="button" onClick={() => setRel(true)}>
               ✦ <span>Release a thought</span>

@@ -18,9 +18,12 @@ const SCENES: [ClipT, string, string][] = [
   [CLIPS.journal, "Words on paper", "Six guided journal templates help you untangle a hard day, privately."],
   [CLIPS.friends, "The circle around you", "Peers who understand, and a therapist when you're ready. Healing is easier together."],
 ];
-const STOPS: [number, number[]][] = [[0, [255, 241, 226]], [0.25, [255, 226, 204]], [0.45, [255, 212, 196]], [0.6, [255, 228, 178]], [0.75, [255, 240, 205]], [0.88, [222, 245, 236]], [1, [255, 247, 236]]];
+const LIGHT: [number, number[]][] = [[0, [255, 241, 226]], [0.25, [255, 226, 204]], [0.45, [255, 212, 196]], [0.6, [255, 228, 178]], [0.75, [255, 240, 205]], [0.88, [222, 245, 236]], [1, [255, 247, 236]]];
 
+// Dark mode: a warm evening, from plum through ember to a deep teal night.
+const DARK: [number, number[]][] = [[0, [36, 20, 28]], [0.3, [52, 24, 36]], [0.5, [70, 30, 34]], [0.65, [60, 34, 26]], [0.8, [24, 48, 48]], [1, [27, 18, 22]]];
 const skyAt = (p: number) => {
+  const STOPS = document.documentElement.dataset.theme === "dark" ? DARK : LIGHT;
   for (let i = 1; i < STOPS.length; i++) {
     const [a, ca] = STOPS[i - 1];
     const [b, cb] = STOPS[i];
@@ -74,8 +77,8 @@ export default function Home() {
       const c = skyAt(max > 0 ? Math.min(1, scrollY / max) : 0);
       const lum = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
       el.style.setProperty("--sky", `rgb(${c.join(",")})`);
-      el.style.setProperty("--ink", lum > 0.55 ? "#0b2243" : "#ffffff");
-      el.style.setProperty("--soft", lum > 0.55 ? "#40506a" : "#d6e2f2");
+      el.style.setProperty("--ink", lum > 0.55 ? "#0b2243" : "#fff1e4");
+      el.style.setProperty("--soft", lum > 0.55 ? "#5a4450" : "#e8cfc4");
       let act = 0;
       steps.forEach((s, i) => {
         if (s.getBoundingClientRect().top < innerHeight * 0.6) act = i;
@@ -95,9 +98,11 @@ export default function Home() {
     paint();
     addEventListener("scroll", on, { passive: true });
     addEventListener("resize", on);
+    addEventListener("ventiy-theme", on);
     return () => {
       removeEventListener("scroll", on);
       removeEventListener("resize", on);
+      removeEventListener("ventiy-theme", on);
       cancelAnimationFrame(raf);
     };
   }, [reduce]);
