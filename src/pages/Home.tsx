@@ -18,7 +18,7 @@ const SCENES: [ClipT, string, string][] = [
   [CLIPS.journal, "Words on paper", "Six guided journal templates help you untangle a hard day, privately."],
   [CLIPS.friends, "The circle around you", "Peers who understand, and a therapist when you're ready. Healing is easier together."],
 ];
-const STOPS: [number, number[]][] = [[0, [7, 26, 51]], [0.3, [16, 36, 72]], [0.48, [120, 52, 70]], [0.6, [230, 120, 70]], [0.72, [249, 196, 120]], [0.84, [223, 243, 241]], [1, [246, 251, 250]]];
+const STOPS: [number, number[]][] = [[0, [255, 241, 226]], [0.25, [255, 226, 204]], [0.45, [255, 212, 196]], [0.6, [255, 228, 178]], [0.75, [255, 240, 205]], [0.88, [222, 245, 236]], [1, [255, 247, 236]]];
 
 const skyAt = (p: number) => {
   for (let i = 1; i < STOPS.length; i++) {
@@ -188,7 +188,7 @@ export default function Home() {
           </div>
           <div className="c-cue rv d3">
             <i />
-            Scroll to watch the night turn into morning
+            Scroll, and let the day get lighter
           </div>
         </div>
       </header>
@@ -231,11 +231,11 @@ export default function Home() {
             <article className="c-step rv">
               <span className="k">Heal</span>
               <h2>Grow, one morning at a time.</h2>
-              <p>Journal with guided templates, breathe through a hard moment, unlock new colour palettes as you heal, and book a licensed therapist or an affordable group session.</p>
+              <p>Journal with guided templates, breathe through a hard moment, watch your good days add up, and book a licensed therapist or an affordable group session.</p>
               <ul>
                 <li>Six guided journal templates</li>
                 <li>Group sessions from KES 800</li>
-                <li>Your progress, in colour</li>
+                <li>Breathing exercises, any time</li>
               </ul>
             </article>
           </div>
@@ -278,14 +278,14 @@ export default function Home() {
                   </div>
                 </div>
                 <div className={"c-screen" + (screen === 2 ? " on" : "")}>
-                  <h4>Your colour journey</h4>
+                  <h4>Your week</h4>
                   <div className="c-pal">
                     <i style={{ background: "#0f8b8d" }} />
                     <i style={{ background: "#f26a21" }} />
                     <i style={{ background: "#f5b52e" }} />
                     <i style={{ background: "#4b5563" }} />
                   </div>
-                  <span className="c-chip">Serengeti dusk unlocked</span>
+                  <span className="c-chip">4 good days this week</span>
                   <div className="c-bub" style={{ background: "#eef3f8" }}>
                     <b>Gratitude journal</b>
                     <br />
@@ -319,7 +319,7 @@ export default function Home() {
         <div className="cw">
           <div>
             <h2 className="rv">Every feeling has a colour.</h2>
-            <p className="c-p rv d1">Naming a feeling softens it. In Ventiy you check in with colour instead of clinical words, and watch your days paint a picture of how you're really doing. Tap a feeling.</p>
+            <p className="c-p rv d1">Naming a feeling softens it. In Ventiy you check in with colour instead of clinical words, and see how your days are really going. Tap a feeling.</p>
             <div className="c-emobtns rv d2">
               {WHEEL.map((w, i) => (
                 <button key={w[0]} type="button" aria-pressed={i === emo} onClick={() => pick(i)}>

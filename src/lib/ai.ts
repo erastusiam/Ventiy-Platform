@@ -7,7 +7,7 @@ export interface Analysis {
   summary: string;
   patterns: { name: string; quote: string; reframe: string }[];
   body: string;
-  next: "journal" | "breathe" | "therapy" | "vent" | "colours";
+  next: "journal" | "breathe" | "therapy" | "vent";
   crisis: boolean;
   offline?: boolean;
 }
@@ -61,7 +61,7 @@ export async function ventReflection(title: string, text: string, emotion: strin
 
 export async function analyse(text: string, token: string | null): Promise<Analysis> {
   const r = await call<Analysis>({ mode: "analyze", text }, token);
-  if (r && r.emotion) return { ...r, crisis: r.crisis || CRISIS.test(text) };
+  if (r && r.emotion) return { ...r, next: (r.next as string) === "colours" ? "journal" : r.next, crisis: r.crisis || CRISIS.test(text) };
   // Offline estimate when the AI service isn't configured or reachable.
   const emotion = guessEmotion(text);
   const trap = text.match(/[^.]*\b(always|never|everyone|no one|can't)\b[^.]*/i);

@@ -13,7 +13,7 @@ export default function Sanctuary() {
   return (
     <section className="place place-sanctuary">
       <Band place="sanctuary" kicker="Your Sanctuary">
-        <h1>Your own corner of <span className="hl3">the night sky.</span></h1>
+        <h1>Your own corner of <span className="hl3">the morning sky.</span></h1>
         <p className="lead">
           {guest ? "You're browsing as an anonymous guest. Create an account to keep your journal, points and vents safe across devices." : `Signed in as ${s.account?.email}. Your email is never shown to the community.`}
         </p>
@@ -61,7 +61,7 @@ export default function Sanctuary() {
               <h2 style={{ fontSize: 22 }}>How your privacy works</h2>
               <ul className="muted" style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 8 }}>
                 <li><b>Zero public identity:</b> vents and replies only carry your pseudonym.</li>
-                <li><b>Private journal:</b> journal entries and colour progress are visible only to you.</li>
+                <li><b>Private journal:</b> journal entries and mood check-ins are visible only to you.</li>
                 <li><b>Released thoughts are never stored:</b> they exist only on your screen until you let go.</li>
                 <li><b>Moderated:</b> the Ventiy team can remove posts that break community guidelines.</li>
               </ul>

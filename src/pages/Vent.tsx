@@ -142,7 +142,7 @@ export default function VentPage() {
           {!open ? (
             <button type="button" className="fs-speak" onClick={() => setOpen(true)}>
               <span className="fs-flame" aria-hidden="true" />
-              <span>What's heavy tonight, {s.profile.pseudo}?</span>
+              <span>What's on your heart, {s.profile.pseudo}?</span>
               <b>Speak into the fire</b>
             </button>
           ) : (

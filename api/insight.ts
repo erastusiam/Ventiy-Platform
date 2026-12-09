@@ -11,7 +11,7 @@ import { getAuth } from "firebase-admin/auth";
 //                    { mode: "listen", history }    -> { reply, crisis } from the AI listener in live chat
 
 const EMOTIONS = ["Anxious", "Overwhelmed", "Heavy", "Frustrated", "Isolated", "Hopeful", "Grounded", "Grateful"] as const;
-const NEXT = ["journal", "breathe", "therapy", "vent", "colours"] as const;
+const NEXT = ["journal", "breathe", "therapy", "vent"] as const;
 
 const VentReflection = z.object({
   insight: z.string().describe("One or two warm, non-clinical sentences, under 220 characters"),
@@ -123,7 +123,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(Analysis) },
       system: SYSTEM,
-      messages: [{ role: "user", content: `Analyse how this person feels. Name the main emotion and intensity, up to three thinking traps with kinder reframes, a body reset, and which Ventiy feature fits next (journal, breathe, therapy, vent or colours).\n${userText}` }],
+      messages: [{ role: "user", content: `Analyse how this person feels. Name the main emotion and intensity, up to three thinking traps with kinder reframes, a body reset, and which Ventiy feature fits next (journal, breathe, therapy or vent).\n${userText}` }],
     });
     if (msg.stop_reason === "refusal" || !msg.parsed_output) return res.status(502).json({ error: "No analysis available" });
     const out = msg.parsed_output;

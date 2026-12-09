@@ -14,7 +14,6 @@ const NAV = [
   ["/", "Home"],
   ["/vent", "Venting"],
   ["/live", "Talk live"],
-  ["/colours", "Colour journey"],
   ["/insights", "AI insights"],
   ["/heal", "Therapy and heal"],
   ["/journal", "Mood journal"],

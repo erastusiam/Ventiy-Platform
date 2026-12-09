@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { DataProvider } from "./lib/store";
-import Colours from "./pages/Colours";
 import Heal from "./pages/Heal";
 import Home from "./pages/Home";
 import Insights from "./pages/Insights";
@@ -18,6 +17,7 @@ import "./styles.css";
 import "./places.css";
 import "./redesign.css";
 import "./live.css";
+import "./warm.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -30,7 +30,6 @@ createRoot(document.getElementById("root")!).render(
             <Route path="live" element={<Lobby />} />
             <Route path="live/room/:id" element={<LiveRoom />} />
             <Route path="live/chat/:id" element={<LiveChat />} />
-            <Route path="colours" element={<Colours />} />
             <Route path="insights" element={<Insights />} />
             <Route path="heal" element={<Heal />} />
             <Route path="journal" element={<Journal />} />
