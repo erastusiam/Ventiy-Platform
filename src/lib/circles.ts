@@ -7,17 +7,25 @@ import { useEffect, useState } from "react";
 import { db, firebaseEnabled } from "./firebase";
 import { ROOMS, type Me } from "./live";
 
-export interface MadeCircle { id: string; name: string; blurb: string; c: string; by: string; byPseudo: string; at: number; max?: number }
+/** How people meet in a circle: typing, talking out loud, or both. */
+export type CircleMode = "both" | "chat" | "voice";
+export const MODES: [CircleMode, string, string][] = [
+  ["both", "💬🎙 Chat and voice", "Type, or join the voice Circle. People choose."],
+  ["chat", "💬 Chat only", "Typing only. Gentle for people who aren't ready to speak."],
+  ["voice", "🎙 Voice only", "A voice huddle. Everyone talks out loud."],
+];
+export const MODE_TAG: Record<CircleMode, string> = { both: "💬🎙 Chat + voice", chat: "💬 Chat", voice: "🎙 Voice" };
+export interface MadeCircle { id: string; name: string; blurb: string; c: string; by: string; byPseudo: string; at: number; max?: number; mode?: CircleMode }
 /** A circle as both pages show it: people-made, or one of Ventiy's starters. */
-export interface AnyCircle { id: string; name: string; blurb: string; c: string; by: string; byPseudo: string; at: number; max: number; starter: boolean }
+export interface AnyCircle { id: string; name: string; blurb: string; c: string; by: string; byPseudo: string; at: number; max: number; mode: CircleMode; starter: boolean }
 /** Ventiy's starter circles, so the site isn't empty at launch. They rank alongside people's circles. */
 export const STARTER_IDS = ["stress", "campus", "hustle", "family", "heart", "grief", "lonely", "night", "low", "wins"];
-export const STARTERS: AnyCircle[] = ROOMS.filter((r) => STARTER_IDS.includes(r.id)).map((r) => ({ ...r, by: "", byPseudo: "Ventiy", at: 0, max: 30, starter: true }));
+export const STARTERS: AnyCircle[] = ROOMS.filter((r) => STARTER_IDS.includes(r.id)).map((r) => ({ ...r, by: "", byPseudo: "Ventiy", at: 0, max: 30, mode: "both" as CircleMode, starter: true }));
 export const DEFAULT_MAX = 12;
 export const MAX_RANGE: [number, number] = [2, 50];
 /** How many circles show before "Show all". */
 export const TOP = 15;
-export const allCircles = (made: MadeCircle[]): AnyCircle[] => [...STARTERS, ...made.map((m) => ({ ...m, max: m.max || DEFAULT_MAX, starter: false }))];
+export const allCircles = (made: MadeCircle[]): AnyCircle[] => [...STARTERS, ...made.map((m) => ({ ...m, max: m.max || DEFAULT_MAX, mode: m.mode && m.mode in MODE_TAG ? m.mode : "both", starter: false }))];
 export const CIRCLE_HUES = ["#01878a", "#7b5ea7", "#e64424", "#f9a505", "#2d5b9a", "#d9822b", "#e0527a", "#2fa36b"];
 /** How many circles one person may start. */
 export const MAX_MINE = 3;
@@ -101,18 +109,18 @@ export function useCircles(): State {
 }
 
 /** Start a new circle. Throws an Error with a friendly message if it can't. */
-export async function createCircle(me: Me, name: string, blurb: string, c: string, max = DEFAULT_MAX): Promise<MadeCircle> {
+export async function createCircle(me: Me, name: string, blurb: string, c: string, max = DEFAULT_MAX, mode: CircleMode = "both"): Promise<MadeCircle> {
   const n = name.trim().replace(/\s+/g, " ");
   const b = blurb.trim().replace(/\s+/g, " ");
   const id = circleId(n);
-  const made: MadeCircle = { id, name: n, blurb: b || "A circle started by " + me.pseudo + ".", c, by: me.uid, byPseudo: me.pseudo, at: Date.now(), max };
+  const made: MadeCircle = { id, name: n, blurb: b || "A circle started by " + me.pseudo + ".", c, by: me.uid, byPseudo: me.pseudo, at: Date.now(), max, mode };
   if (FIXED_ROOM_IDS.includes(id)) throw new Error("That name is taken.");
   if (firebaseEnabled && db) {
     const d = db;
     await runTransaction(d, async (tx) => {
       const ref = doc(d, "circles", id);
       if ((await tx.get(ref)).exists()) throw new Error("A circle with that name already exists. Join it instead.");
-      tx.set(ref, { name: made.name, blurb: made.blurb, c, by: me.uid, byPseudo: me.pseudo, max, at: serverTimestamp() });
+      tx.set(ref, { name: made.name, blurb: made.blurb, c, by: me.uid, byPseudo: me.pseudo, max, mode, at: serverTimestamp() });
     });
   } else {
     const all = readLS<MadeCircle[]>(LS, []);

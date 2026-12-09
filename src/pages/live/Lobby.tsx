@@ -4,7 +4,7 @@ import { Band } from "../../components/Band";
 import { Roll, usePulse } from "../../components/LivePulse";
 import { hue, useMe } from "../../components/LiveTalk";
 import { StartCircle } from "../../components/StartCircle";
-import { allCircles, TOP, useCircles } from "../../lib/circles";
+import { allCircles, MODE_TAG, TOP, useCircles } from "../../lib/circles";
 import { goodFor, live, WANTS, type Ticket, type Via, type Want } from "../../lib/live";
 import { useStore } from "../../lib/store";
 
@@ -158,6 +158,7 @@ export default function Lobby() {
                       <b>{r.name}</b>
                       <small>{r.blurb}</small>
                       <small className="lv-by">{r.starter ? "A Ventiy circle" : `Started by ${r.byPseudo}`}</small>
+                      <small className={"lv-mode m-" + r.mode}>{MODE_TAG[r.mode]}</small>
                       <em>
                         {full ? (
                           <>Full · {n} of {r.max}</>

@@ -1,7 +1,7 @@
 /* "Start a circle": a small form, shared by the Fireside and the Gathering.
    A new circle becomes a topic people can vent into and a live room with its own chat and voice Circle. */
 import { useState } from "react";
-import { checkCircle, CIRCLE_HUES, createCircle, DEFAULT_MAX, MAX_MINE, MAX_RANGE, useCircles, type MadeCircle } from "../lib/circles";
+import { checkCircle, CIRCLE_HUES, createCircle, DEFAULT_MAX, MAX_MINE, MAX_RANGE, MODES, MODE_TAG, useCircles, type CircleMode, type MadeCircle } from "../lib/circles";
 import { CIRCLES } from "../lib/constants";
 import { ROOMS } from "../lib/live";
 import { Dialog } from "./Dialog";
@@ -14,6 +14,7 @@ export function StartCircle({ open, onClose, onMade }: { open: boolean; onClose:
   const [blurb, setBlurb] = useState("");
   const [c, setC] = useState(CIRCLE_HUES[0]);
   const [max, setMax] = useState(DEFAULT_MAX);
+  const [mode, setMode] = useState<CircleMode>("both");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const mine = me ? circles.filter((x) => x.by === me.uid).length : 0;
@@ -27,7 +28,7 @@ export function StartCircle({ open, onClose, onMade }: { open: boolean; onClose:
     setErr("");
     setBusy(true);
     try {
-      const made = await createCircle(me, name, blurb, c, max);
+      const made = await createCircle(me, name, blurb, c, max, mode);
       setName("");
       setBlurb("");
       onMade(made);
@@ -45,7 +46,7 @@ export function StartCircle({ open, onClose, onMade }: { open: boolean; onClose:
           <span className="sc-glow" />
           <b>{name.trim() || "Your circle"}</b>
           <small>{blurb.trim() || "One line on who it's for."}</small>
-          <em>Up to {max} people</em>
+          <em>{MODE_TAG[mode]} · up to {max} people</em>
         </div>
         <label>
           Name
@@ -57,6 +58,16 @@ export function StartCircle({ open, onClose, onMade }: { open: boolean; onClose:
           </span>
           <input value={blurb} maxLength={90} onChange={(e) => setBlurb(e.target.value)} placeholder="For anyone navigating their first year of parenthood." />
         </label>
+        <fieldset className="sc-mode">
+          <legend>How will people meet?</legend>
+          {MODES.map(([m, label, hint]) => (
+            <label key={m} className={mode === m ? "on" : ""}>
+              <input type="radio" name="sc-mode" value={m} checked={mode === m} onChange={() => setMode(m)} />
+              <b>{label}</b>
+              <small>{hint}</small>
+            </label>
+          ))}
+        </fieldset>
         <label className="sc-max">
           <span>
             How many people at a time? <b>{max}</b>
