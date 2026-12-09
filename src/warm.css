@@ -325,3 +325,4 @@ dialog::backdrop{background:rgba(90,40,50,.45);backdrop-filter:blur(4px)}
 .theme-sw:hover{transform:rotate(-18deg) scale(1.06)}
 [data-theme=dark] .cl-breathe{background:radial-gradient(ellipse at 25% 50%,rgba(255,170,60,.22),transparent 60%),linear-gradient(180deg,#2a1a18,#1b1216)}
 [data-theme=dark] .cl-breathe p{color:#e8cfc4}
+[data-theme=dark] .lv-cap{background:rgba(255,255,255,.08)}

@@ -2,12 +2,22 @@
    (people can vent into it) and a live room in the Gathering (with its own chat and voice Circle).
    We also count visits to each live room, so the most frequented rooms can be shown first.
    With Firebase configured everything is shared through Firestore; in demo mode it stays in this browser. */
-import { collection, doc, increment, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp } from "firebase/firestore";
+import { collection, deleteDoc, doc, increment, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, Timestamp } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { db, firebaseEnabled } from "./firebase";
-import type { Me } from "./live";
+import { ROOMS, type Me } from "./live";
 
-export interface MadeCircle { id: string; name: string; blurb: string; c: string; by: string; byPseudo: string; at: number }
+export interface MadeCircle { id: string; name: string; blurb: string; c: string; by: string; byPseudo: string; at: number; max?: number }
+/** A circle as both pages show it: people-made, or one of Ventiy's starters. */
+export interface AnyCircle { id: string; name: string; blurb: string; c: string; by: string; byPseudo: string; at: number; max: number; starter: boolean }
+/** Ventiy's starter circles, so the site isn't empty at launch. They rank alongside people's circles. */
+export const STARTER_IDS = ["stress", "campus", "family", "heart", "night"];
+export const STARTERS: AnyCircle[] = ROOMS.filter((r) => STARTER_IDS.includes(r.id)).map((r) => ({ ...r, by: "", byPseudo: "Ventiy", at: 0, max: 30, starter: true }));
+export const DEFAULT_MAX = 12;
+export const MAX_RANGE: [number, number] = [2, 50];
+/** How many circles show before "Show all". */
+export const TOP = 15;
+export const allCircles = (made: MadeCircle[]): AnyCircle[] => [...STARTERS, ...made.map((m) => ({ ...m, max: m.max || DEFAULT_MAX, starter: false }))];
 export const CIRCLE_HUES = ["#01878a", "#7b5ea7", "#e64424", "#f9a505", "#2d5b9a", "#d9822b", "#e0527a", "#2fa36b"];
 /** How many circles one person may start. */
 export const MAX_MINE = 3;
@@ -91,18 +101,18 @@ export function useCircles(): State {
 }
 
 /** Start a new circle. Throws an Error with a friendly message if it can't. */
-export async function createCircle(me: Me, name: string, blurb: string, c: string): Promise<MadeCircle> {
+export async function createCircle(me: Me, name: string, blurb: string, c: string, max = DEFAULT_MAX): Promise<MadeCircle> {
   const n = name.trim().replace(/\s+/g, " ");
   const b = blurb.trim().replace(/\s+/g, " ");
   const id = circleId(n);
-  const made: MadeCircle = { id, name: n, blurb: b || "A circle started by " + me.pseudo + ".", c, by: me.uid, byPseudo: me.pseudo, at: Date.now() };
+  const made: MadeCircle = { id, name: n, blurb: b || "A circle started by " + me.pseudo + ".", c, by: me.uid, byPseudo: me.pseudo, at: Date.now(), max };
   if (FIXED_ROOM_IDS.includes(id)) throw new Error("That name is taken.");
   if (firebaseEnabled && db) {
     const d = db;
     await runTransaction(d, async (tx) => {
       const ref = doc(d, "circles", id);
       if ((await tx.get(ref)).exists()) throw new Error("A circle with that name already exists. Join it instead.");
-      tx.set(ref, { name: made.name, blurb: made.blurb, c, by: me.uid, byPseudo: me.pseudo, at: serverTimestamp() });
+      tx.set(ref, { name: made.name, blurb: made.blurb, c, by: me.uid, byPseudo: me.pseudo, max, at: serverTimestamp() });
     });
   } else {
     const all = readLS<MadeCircle[]>(LS, []);
@@ -111,6 +121,16 @@ export async function createCircle(me: Me, name: string, blurb: string, c: strin
     set({ circles: [made, ...all] });
   }
   return made;
+}
+
+/** Close a circle. Only the person who started it, or the Ventiy team, may do this. */
+export async function closeCircle(id: string) {
+  if (firebaseEnabled && db) await deleteDoc(doc(db, "circles", id));
+  else {
+    const all = readLS<MadeCircle[]>(LS, []).filter((x) => x.id !== id);
+    localStorage.setItem(LS, JSON.stringify(all));
+    set({ circles: all });
+  }
 }
 
 /** Count one visit to a live room, at most once per room per browser session. */
