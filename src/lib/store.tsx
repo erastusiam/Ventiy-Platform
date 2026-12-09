@@ -4,11 +4,12 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   linkWithCredential,
-  linkWithPopup,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut as fbSignOut,
   type User,
 } from "firebase/auth";
@@ -230,6 +231,21 @@ function useFirebaseStore(notify: (m: string) => void): Base {
   const pRef = useRef(profile);
   pRef.current = profile;
 
+  // Coming back from a full-page Google sign-in: say why if it failed.
+  useEffect(() => {
+    getRedirectResult(auth!).catch((e) => {
+      console.error("Google sign-in failed", e);
+      const code = (e as { code?: string })?.code || "";
+      notify(
+        code === "auth/unauthorized-domain"
+          ? "This web address isn't allowed to sign in yet (Firebase → Authentication → Settings → Authorized domains)."
+          : code === "auth/operation-not-allowed"
+            ? "Google sign-in isn't switched on yet (Firebase → Authentication → Sign-in method)."
+            : `Google sign-in didn't finish (${code || (e as Error)?.message || "unknown error"}). Please try again.`,
+      );
+    });
+  }, [notify]);
+
   useEffect(
     () =>
       onAuthStateChanged(auth!, async (u) => {
@@ -310,11 +326,15 @@ function useFirebaseStore(notify: (m: string) => void): Base {
         // Setup problems: shown so the Ventiy team can fix the Firebase project quickly.
         "auth/operation-not-allowed": "This sign-in method isn't switched on yet (Firebase → Authentication → Sign-in method).",
         "auth/configuration-not-found": "Sign-in isn't set up yet (Firebase → Authentication → Get started).",
+        "auth/user-cancelled": "Google sign-in was closed.",
+        "auth/account-exists-with-different-credential": "That email already has a Ventiy password. Sign in with email and password instead.",
         "auth/unauthorized-domain": "This web address isn't allowed to sign in yet (Firebase → Authentication → Settings → Authorized domains).",
         "auth/invalid-api-key": "The Firebase API key in Vercel is wrong. Check VITE_FIREBASE_API_KEY.",
         "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "The Firebase API key in Vercel is wrong. Check VITE_FIREBASE_API_KEY.",
       };
-      throw new Error(map[code] || `Something went wrong (${code || "unknown error"}). Please try again.`);
+      if (!map[code]) console.error("Sign-in failed", e);
+      const detail = code || (e as Error)?.message || "unknown error";
+      throw new Error(map[code] || `Something went wrong (${detail}). Please try again.`);
     };
     return {
       mode: "firebase",
@@ -396,21 +416,21 @@ function useFirebaseStore(notify: (m: string) => void): Base {
           authErr(e);
         }
       },
+      // Google opens in a pop-up. If the browser can't do pop-ups (in-app browsers, strict privacy
+      // settings), we fall back to a full-page Google sign-in that returns to Ventiy.
       google: async () => {
         const provider = new GoogleAuthProvider();
-        const cur = auth!.currentUser;
+        provider.setCustomParameters({ prompt: "select_account" });
         try {
-          if (cur?.isAnonymous) {
-            try {
-              await linkWithPopup(cur, provider);
-              setRev((r) => r + 1);
-              return;
-            } catch (e) {
-              if ((e as { code?: string })?.code !== "auth/credential-already-in-use") throw e;
-            }
-          }
           await signInWithPopup(auth!, provider);
         } catch (e) {
+          const code = (e as { code?: string })?.code || "";
+          if (["auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/user-cancelled"].includes(code)) authErr(e);
+          if (!code || ["auth/popup-blocked", "auth/operation-not-supported-in-this-environment", "auth/web-storage-unsupported", "auth/internal-error"].includes(code)) {
+            console.warn("Google pop-up failed, switching to full-page sign-in", e);
+            await signInWithRedirect(auth!, provider).catch(authErr);
+            return;
+          }
           authErr(e);
         }
       },
