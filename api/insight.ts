@@ -8,6 +8,7 @@ import { getAuth } from "firebase-admin/auth";
 // Calls Claude on the server so the API key never reaches the browser.
 // POST /api/insight  { mode: "vent", title, text } -> { insight, crisis }
 //                    { mode: "analyze", text }      -> full emotional analysis
+//                    { mode: "listen", history }    -> { reply, crisis } from the AI listener in live chat
 
 const EMOTIONS = ["Anxious", "Overwhelmed", "Heavy", "Frustrated", "Isolated", "Hopeful", "Grounded", "Grateful"] as const;
 const NEXT = ["journal", "breathe", "therapy", "vent", "colours"] as const;
@@ -15,6 +16,11 @@ const NEXT = ["journal", "breathe", "therapy", "vent", "colours"] as const;
 const VentReflection = z.object({
   insight: z.string().describe("One or two warm, non-clinical sentences, under 220 characters"),
   crisis: z.boolean().describe("True only if the text suggests risk of self-harm or suicide"),
+});
+
+const ListenerReply = z.object({
+  reply: z.string().describe("A short, warm reply as a peer listener: reflect, validate, maybe one gentle open question. Under 320 characters"),
+  crisis: z.boolean().describe("True only if the person shows any sign of self-harm or suicide risk"),
 });
 
 const Analysis = z.object({
@@ -62,7 +68,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  const { mode, title, text } = (req.body ?? {}) as { mode?: string; title?: string; text?: string };
+  const { mode, title, text, history } = (req.body ?? {}) as { mode?: string; title?: string; text?: string; history?: unknown };
+
+  if (mode === "listen") {
+    // The last 20 turns of a live chat with the AI listener. "me" is the person, "ai" is the listener.
+    const turns = (Array.isArray(history) ? history : [])
+      .filter((h): h is { who: string; text: string } => !!h && typeof h.text === "string" && (h.who === "me" || h.who === "ai"))
+      .slice(-20)
+      .map((h) => ({ role: h.who === "me" ? ("user" as const) : ("assistant" as const), content: h.text.slice(0, 600) }));
+    while (turns.length && turns[0].role !== "user") turns.shift();
+    if (!turns.length || turns[turns.length - 1].role !== "user") return res.status(400).json({ error: "Nothing to reply to" });
+    try {
+      const msg = await client.beta.messages.parse({
+        model: "claude-opus-5-5",
+        max_tokens: 1500,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low", format: betaZodOutputFormat(ListenerReply) },
+        system: SYSTEM + `\n\nRight now you are the Ventiy AI listener in a live one-to-one chat, standing in because no person was free. The person knows you are an AI. Listen more than you advise: reflect what you hear, validate, and ask at most one gentle open question. Keep replies short and conversational, like a kind friend texting. Never claim to be human. If there is any sign of risk, say so with care and point to Kenya Red Cross 1199, Befrienders Kenya +254 722 178 177, or 999/112 in an emergency.`,
+        messages: turns,
+      });
+      if (msg.stop_reason === "refusal" || !msg.parsed_output) return res.status(502).json({ error: "No reply available" });
+      return res.status(200).json(msg.parsed_output);
+    } catch (err) {
+      if (err instanceof Anthropic.RateLimitError) return res.status(429).json({ error: "Busy right now, try again shortly" });
+      return res.status(502).json({ error: "AI service error" });
+    }
+  }
+
   if (typeof text !== "string" || text.trim().length < 5 || text.length > 4000) {
     return res.status(400).json({ error: "Text must be between 5 and 4000 characters" });
   }

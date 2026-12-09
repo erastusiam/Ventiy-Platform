@@ -78,3 +78,19 @@ export async function analyse(text: string, token: string | null): Promise<Analy
     crisis: CRISIS.test(text),
   };
 }
+
+/** The AI listener, used in live chat when no person is free. Falls back to gentle canned replies offline. */
+const ECHO = [
+  "I'm here, and I'm listening. Tell me more about what's been going on?",
+  "That sounds really heavy to carry. What part of it is weighing on you most right now?",
+  "Thank you for telling me. It makes sense that you'd feel this way.",
+  "You don't have to have it all figured out tonight. What would feel like a little relief right now?",
+  "I hear you. Has anything helped, even a little, when it's felt like this before?",
+];
+export async function listenerReply(history: { who: "me" | "ai"; text: string }[], token: string | null) {
+  const r = await call<{ reply: string; crisis: boolean }>({ mode: "listen", history }, token);
+  const last = history[history.length - 1]?.text || "";
+  if (r?.reply) return { reply: r.reply, crisis: r.crisis || CRISIS.test(last) };
+  const n = history.filter((h) => h.who === "ai").length;
+  return { reply: ECHO[n % ECHO.length], crisis: CRISIS.test(last) };
+}

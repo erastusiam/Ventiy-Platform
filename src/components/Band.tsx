@@ -4,7 +4,7 @@ import { Clip } from "./Clip";
 
 /* Every page is a place on the journey from a heavy night to a lighter morning.
    Band draws that place behind the page title. */
-export type Place = "fireside" | "lake" | "sky" | "notebook" | "clearing" | "sanctuary";
+export type Place = "fireside" | "lake" | "sky" | "notebook" | "clearing" | "sanctuary" | "gathering";
 
 function rng(seed: number) {
   let s = seed;
@@ -144,6 +144,46 @@ function Sanctuary() {
   );
 }
 
+/* The Gathering: strings of festoon lights over a night square, where people meet to talk. */
+const BULBS = ["#f9a505", "#e64424", "#7fe3df", "#ffd27a", "#f6a5c0", "#b49cf0"];
+function Gathering() {
+  const strands = useMemo(() => {
+    const r = rng(11);
+    return [
+      { y0: 60, y1: 140, sag: 170 },
+      { y0: 150, y1: 40, sag: 150 },
+      { y0: 230, y1: 260, sag: 120 },
+    ].map((s) => {
+      const pts = Array.from({ length: 19 }, (_, i) => {
+        const t = i / 18;
+        const x = t * 1000;
+        const y = s.y0 + (s.y1 - s.y0) * t + Math.sin(Math.PI * t) * s.sag;
+        return { x, y, c: BULBS[Math.floor(r() * BULBS.length)], d: r() * 4 };
+      });
+      return { d: "M" + pts.map((p) => `${p.x.toFixed(0)} ${p.y.toFixed(0)}`).join(" L"), pts };
+    });
+  }, []);
+  return (
+    <>
+      <Stars n={70} seed={21} h={520} />
+      <svg className="pl-lights" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+        {strands.map((s, k) => (
+          <g key={k}>
+            <path d={s.d} fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="1.2" />
+            {s.pts.slice(1, -1).map((p, i) => (
+              <g key={i} transform={`translate(${p.x.toFixed(0)} ${(p.y + 6).toFixed(0)})`}>
+                <circle r="16" fill={p.c} opacity=".18" className="halo" style={{ animationDelay: `-${p.d.toFixed(2)}s` }} />
+                <circle r="4.5" fill={p.c} className="bulb" style={{ animationDelay: `-${p.d.toFixed(2)}s` }} />
+              </g>
+            ))}
+          </g>
+        ))}
+      </svg>
+      <div className="pl-square" aria-hidden="true" />
+    </>
+  );
+}
+
 export function Band({ children, className, place, kicker, colors = [] }: { children: ReactNode; className?: string; place?: Place; kicker?: string; colors?: string[] }) {
   return (
     <div className={"band " + (place ? "pl pl-" + place + " " : "") + (className || "")}>
@@ -153,6 +193,7 @@ export function Band({ children, className, place, kicker, colors = [] }: { chil
       {place === "notebook" && <Notebook />}
       {place === "clearing" && <Clearing />}
       {place === "sanctuary" && <Sanctuary />}
+      {place === "gathering" && <Gathering />}
       {!place && <img className="ring" src="/mark.png" alt="" />}
       <div className="wrap">
         {kicker && <p className="pl-kicker">{kicker}</p>}

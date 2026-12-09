@@ -9,6 +9,7 @@ import { Soundscape } from "./Soundscape";
 const NAV = [
   ["/", "Home"],
   ["/vent", "Venting"],
+  ["/live", "Talk live"],
   ["/colours", "Colour journey"],
   ["/insights", "AI insights"],
   ["/heal", "Therapy and heal"],
@@ -20,7 +21,9 @@ export function Layout() {
   const [help, setHelp] = useState(false);
   const [rel, setRel] = useState(false);
   const loc = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [loc.pathname]);
+  useEffect(() => {
+    if (!loc.hash) window.scrollTo(0, 0);
+  }, [loc.pathname, loc.hash]);
   return (
     <>
       <div className="crisis">

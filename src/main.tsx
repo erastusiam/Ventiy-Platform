@@ -8,11 +8,15 @@ import Heal from "./pages/Heal";
 import Home from "./pages/Home";
 import Insights from "./pages/Insights";
 import Journal from "./pages/Journal";
+import LiveChat from "./pages/live/Chat";
+import Lobby from "./pages/live/Lobby";
+import LiveRoom from "./pages/live/Room";
 import Sanctuary from "./pages/Sanctuary";
 import VentPage from "./pages/Vent";
 import "./styles.css";
 import "./places.css";
 import "./redesign.css";
+import "./live.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -22,6 +26,9 @@ createRoot(document.getElementById("root")!).render(
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="vent" element={<VentPage />} />
+            <Route path="live" element={<Lobby />} />
+            <Route path="live/room/:id" element={<LiveRoom />} />
+            <Route path="live/chat/:id" element={<LiveChat />} />
             <Route path="colours" element={<Colours />} />
             <Route path="insights" element={<Insights />} />
             <Route path="heal" element={<Heal />} />
