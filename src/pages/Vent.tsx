@@ -4,8 +4,8 @@ import { Band } from "../components/Band";
 import { VentCard } from "../components/VentCard";
 import { ventReflection } from "../lib/ai";
 import { StartCircle } from "../components/StartCircle";
-import { useCircles } from "../lib/circles";
-import { CIRCLES, EC, EMO } from "../lib/constants";
+import { allCircles, TOP, useCircles } from "../lib/circles";
+import { EC, EMO } from "../lib/constants";
 import { useStore } from "../lib/store";
 
 const SEAT = ["#f9a505", "#7b5ea7", "#4b5d79", "#e64424", "#d9822b", "#01878a", "#6b7f99", "#2fa36b", "#2d5b9a"];
@@ -18,7 +18,8 @@ export default function VentPage() {
   const [emo, setEmo] = useState("All");
   const [sort, setSort] = useState("new");
   const [q, setQ] = useState("");
-  const [vc, setVc] = useState(CIRCLES[0]);
+  const [vc, setVc] = useState("Stress and anxiety");
+  const [allSeats, setAllSeats] = useState(false);
   const [ve, setVe] = useState("Overwhelmed");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -33,13 +34,18 @@ export default function VentPage() {
   const seats = useMemo(() => {
     const n: Record<string, number> = {};
     for (const v of s.vents) n[v.c] = (n[v.c] || 0) + 1;
-    const fixed = CIRCLES.map((name, i) => ({ name, c: SEAT[(i + 1) % SEAT.length], by: "", at: 0 }));
-    const theirs = made.filter((m) => !CIRCLES.includes(m.name)).map((m) => ({ name: m.name, c: m.c, by: m.byPseudo, at: m.at }));
-    const all = [...fixed, ...theirs].map((x) => ({ ...x, n: n[x.name] || 0 }));
-    all.sort((a, b) => b.n - a.n || a.at - b.at);
+    const circles = allCircles(made).map((m) => ({ name: m.name, c: m.c, by: m.starter ? "" : m.byPseudo, at: m.at, starter: m.starter }));
+    // Older vents may sit in circles that no longer exist; keep them findable.
+    const known = new Set(circles.map((x) => x.name));
+    const older = Object.keys(n)
+      .filter((name) => !known.has(name))
+      .map((name, i) => ({ name, c: SEAT[(i + 1) % SEAT.length], by: "", at: 0, starter: true }));
+    const all = [...circles, ...older].map((x) => ({ ...x, n: n[x.name] || 0 }));
+    all.sort((a, b) => b.n - a.n || Number(a.starter) - Number(b.starter) || b.at - a.at);
     const top = all.filter((x) => x.n > 0).slice(0, 3).map((x) => x.name);
     return all.map((x) => ({ ...x, hot: top.indexOf(x.name) }));
   }, [s.vents, made]);
+  const shownSeats = allSeats ? seats : seats.slice(0, TOP);
   const formRef = useRef<HTMLFormElement>(null);
 
   const list = useMemo(() => {
@@ -105,7 +111,7 @@ export default function VentPage() {
             <span>Every circle</span>
             <small>{s.vents.length}</small>
           </button>
-          {seats.map((x, i) => (
+          {shownSeats.map((x, i) => (
             <button
               key={x.name}
               type="button"
@@ -121,6 +127,12 @@ export default function VentPage() {
               <small>{x.n}</small>
             </button>
           ))}
+          {seats.length > TOP && (
+            <button type="button" className="fs-seat fs-more" onClick={() => setAllSeats(!allSeats)} style={{ ["--c" as string]: "#7b5ea7" }}>
+              <i>{allSeats ? "−" : "+" + (seats.length - TOP)}</i>
+              <span>{allSeats ? "Show fewer" : "More circles"}</span>
+            </button>
+          )}
           <button type="button" className="fs-seat fs-new" onClick={() => setMaking(true)} style={{ ["--c" as string]: "#f9a505" }}>
             <i>+</i>
             <span>Start a circle</span>

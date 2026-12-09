@@ -287,3 +287,15 @@
 .sc-acts{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 @media(max-width:860px){.lv-lanterns li.hot .lv-glass{width:250px}}
 @media(prefers-reduced-motion:reduce){.lv-lanterns li.hot .lv-glass::after{animation:none}}
+.sc-max input[type=range]{padding:0;border:0;accent-color:var(--c);height:28px;background:transparent}
+.sc-max small{font-weight:500;font-size:13px;opacity:.7}
+.sc-max b{color:var(--c);font-size:18px}
+.sc-preview em{position:relative;font-style:normal;font-weight:800;font-size:12px;margin-top:6px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.6)}
+.lv-cap{margin-top:14px!important;display:inline-flex;gap:6px;align-items:baseline;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.55);font-weight:700;font-size:14px}
+.lv-cap b{font-size:18px}
+.lv-owner{display:grid;gap:10px;padding-top:14px;border-top:1px dashed var(--line)}
+.lv-owner p{font-size:14px;color:var(--soft)}
+.lv-owner div{display:flex;gap:8px;flex-wrap:wrap}
+.lv-more{text-align:center;margin-top:30px!important}
+.lv-lanterns li.full .lv-glass{filter:saturate(.6)}
+.lv-full h1{max-width:18ch}
