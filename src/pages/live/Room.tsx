@@ -2,34 +2,42 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Circle } from "../../components/Circle";
 import { hue, LiveTalk, useMe } from "../../components/LiveTalk";
+import { countVisit, useCircles } from "../../lib/circles";
 import { live, ROOMS, type Msg, type Person } from "../../lib/live";
 
 export default function Room() {
   const { id = "" } = useParams();
-  const room = ROOMS.find((r) => r.id === id);
+  const { circles, loaded } = useCircles();
+  const fixed = ROOMS.find((r) => r.id === id);
+  const madeRoom = circles.find((c) => c.id === id);
+  const room = fixed || (madeRoom ? { id: madeRoom.id, name: madeRoom.name, blurb: madeRoom.blurb, c: madeRoom.c } : undefined);
+  const roomId = room?.id;
   const me = useMe();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [, bump] = useState(0);
 
   useEffect(
-    () => (room ? live.watchRoom(room.id, setMsgs) : undefined),
-    [room],
+    () => (roomId ? live.watchRoom(roomId, setMsgs) : undefined),
+    [roomId],
   );
+  useEffect(() => {
+    if (roomId && me) countVisit(roomId);
+  }, [roomId, !!me]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
     () => live.watchPresence((p) => setPeople(p.filter((x) => x.room === id))),
     [id],
   );
   useEffect(
-    () => (room && me ? live.enterRoom(room.id, me) : undefined),
-    [room, me?.uid, me?.pseudo],
+    () => (roomId && me ? live.enterRoom(roomId, me) : undefined),
+    [roomId, me?.uid, me?.pseudo],
   ); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!room)
     return (
       <section className="place place-gathering">
         <main className="wrap lv-main" style={{ paddingTop: 140 }}>
-          <h1>That room doesn't exist.</h1>
+          <h1>{loaded ? "That room doesn't exist, or it was closed." : "Finding the room…"}</h1>
           <Link className="btn" to="/live">
             Back to the Gathering
           </Link>

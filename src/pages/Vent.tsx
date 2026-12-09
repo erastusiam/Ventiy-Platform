@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import { Band } from "../components/Band";
 import { VentCard } from "../components/VentCard";
 import { ventReflection } from "../lib/ai";
+import { StartCircle } from "../components/StartCircle";
+import { useCircles } from "../lib/circles";
 import { CIRCLES, EC, EMO } from "../lib/constants";
+import { useStore } from "../lib/store";
 
 const SEAT = ["#f9a505", "#7b5ea7", "#4b5d79", "#e64424", "#d9822b", "#01878a", "#6b7f99", "#2fa36b", "#2d5b9a"];
-import { useStore } from "../lib/store";
 
 const total = (c: Record<string, number> | undefined) => Object.values(c || {}).reduce((a, b) => a + b, 0);
 
@@ -23,7 +25,21 @@ export default function VentPage() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [making, setMaking] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
+  const { circles: made } = useCircles();
+
+  // Every circle, the busiest first. A circle's colour and maker come with it when someone made it.
+  const seats = useMemo(() => {
+    const n: Record<string, number> = {};
+    for (const v of s.vents) n[v.c] = (n[v.c] || 0) + 1;
+    const fixed = CIRCLES.map((name, i) => ({ name, c: SEAT[(i + 1) % SEAT.length], by: "", at: 0 }));
+    const theirs = made.filter((m) => !CIRCLES.includes(m.name)).map((m) => ({ name: m.name, c: m.c, by: m.byPseudo, at: m.at }));
+    const all = [...fixed, ...theirs].map((x) => ({ ...x, n: n[x.name] || 0 }));
+    all.sort((a, b) => b.n - a.n || a.at - b.at);
+    const top = all.filter((x) => x.n > 0).slice(0, 3).map((x) => x.name);
+    return all.map((x) => ({ ...x, hot: top.indexOf(x.name) }));
+  }, [s.vents, made]);
   const formRef = useRef<HTMLFormElement>(null);
 
   const list = useMemo(() => {
@@ -65,6 +81,9 @@ export default function VentPage() {
           <button className="btn hot" type="button" onClick={() => (setOpen(true), formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }))}>
             Share a vent anonymously
           </button>
+          <button className="btn ghost" type="button" onClick={() => setMaking(true)}>
+            + Start a circle
+          </button>
         </div>
         <div className="stats">
           <span>
@@ -79,19 +98,44 @@ export default function VentPage() {
         </div>
       </Band>
       <main className="wrap fs-main">
-        {/* the seats around the fire: one per circle */}
+        {/* the seats around the fire: one per circle, the busiest first */}
         <nav className="fs-seats" aria-label="Circles">
-          {["All", ...CIRCLES].map((c, i) => {
-            const n = c === "All" ? s.vents.length : s.vents.filter((v) => v.c === c).length;
-            return (
-              <button key={c} type="button" className="fs-seat" aria-pressed={circle === c} onClick={() => setCircle(c)} style={{ ["--c" as string]: SEAT[i % SEAT.length], animationDelay: `${i * 60}ms` }}>
-                <i>{c === "All" ? "✦" : c.split(" ")[0][0]}</i>
-                <span>{c === "All" ? "Every circle" : c}</span>
-                <small>{n}</small>
-              </button>
-            );
-          })}
+          <button type="button" className="fs-seat" aria-pressed={circle === "All"} onClick={() => setCircle("All")} style={{ ["--c" as string]: SEAT[0] }}>
+            <i>✦</i>
+            <span>Every circle</span>
+            <small>{s.vents.length}</small>
+          </button>
+          {seats.map((x, i) => (
+            <button
+              key={x.name}
+              type="button"
+              className={"fs-seat" + (x.hot >= 0 ? " hot" : "") + (x.by ? " made" : "")}
+              aria-pressed={circle === x.name}
+              onClick={() => setCircle(x.name)}
+              title={x.by ? `Started by ${x.by}` : undefined}
+              style={{ ["--c" as string]: x.c, animationDelay: `${(i + 1) * 60}ms` }}
+            >
+              {x.hot >= 0 && <em className="fs-hot">{x.hot === 0 ? "Most active" : "Popular"}</em>}
+              <i>{x.name[0].toUpperCase()}</i>
+              <span>{x.name}</span>
+              <small>{x.n}</small>
+            </button>
+          ))}
+          <button type="button" className="fs-seat fs-new" onClick={() => setMaking(true)} style={{ ["--c" as string]: "#f9a505" }}>
+            <i>+</i>
+            <span>Start a circle</span>
+          </button>
         </nav>
+        <StartCircle
+          open={making}
+          onClose={() => setMaking(false)}
+          onMade={(m) => {
+            setMaking(false);
+            setCircle(m.name);
+            setVc(m.name);
+            s.notify(`"${m.name}" is lit. It has a live room in Talk live too.`);
+          }}
+        />
 
         {/* the composer: a glowing line you speak into, which opens up when you start */}
         <form className={"fs-compose" + (open ? " open" : "")} ref={formRef} onSubmit={post} style={{ ["--c" as string]: EC[ve] }}>
@@ -117,8 +161,8 @@ export default function VentPage() {
                 <label className="fs-circle">
                   into
                   <select value={vc} onChange={(e) => setVc(e.target.value)} aria-label="Circle">
-                    {CIRCLES.map((c) => (
-                      <option key={c}>{c}</option>
+                    {seats.map((x) => (
+                      <option key={x.name}>{x.name}</option>
                     ))}
                   </select>
                 </label>
