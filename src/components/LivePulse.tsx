@@ -2,7 +2,7 @@
    Shown in the top bar on every page and in the Gathering's hero. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { live, ROOMS, type Person, type Ticket } from "../lib/live";
+import { live, type Person, type Ticket } from "../lib/live";
 import { useMe } from "./LiveTalk";
 
 export function usePulse() {
@@ -14,7 +14,8 @@ export function usePulse() {
   return useMemo(() => {
     const uids = new Set(people.map((p) => p.uid));
     if (me) uids.add(me.uid);
-    const rooms = new Set(people.filter((p) => ROOMS.some((r) => r.id === p.room)).map((p) => p.room));
+    // Every topic room with someone in it, people-made circles included.
+    const rooms = new Set(people.filter((p) => !["lobby", "linkup", "site"].includes(p.room)).map((p) => p.room));
     return { online: uids.size, rooms: rooms.size, open: queue.filter((t) => t.uid !== me?.uid).length, people, queue };
   }, [people, queue, me?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
 }

@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Band } from "../../components/Band";
 import { Roll, usePulse } from "../../components/LivePulse";
 import { hue, useMe } from "../../components/LiveTalk";
+import { StartCircle } from "../../components/StartCircle";
+import { useCircles } from "../../lib/circles";
 import { goodFor, live, ROOMS, TOPICS, WANTS, type Ticket, type Via, type Want } from "../../lib/live";
 import { useStore } from "../../lib/store";
 
@@ -34,6 +36,8 @@ export default function Lobby() {
   const [via, setVia] = useState<Via>("text");
   const [seeking, setSeeking] = useState(0); // time we started looking, 0 when not
   const [now, setNow] = useState(Date.now());
+  const [making, setMaking] = useState(false);
+  const { circles: made, visits } = useCircles();
 
   const loc = useLocation();
   useEffect(() => {
@@ -58,6 +62,17 @@ export default function Lobby() {
     for (const p of people) c[p.room] = (c[p.room] || 0) + 1;
     return c;
   }, [people]);
+  // Every room, fixed and people-made, busiest right now first, then the most visited.
+  const lanterns = useMemo(() => {
+    const all = [
+      ...ROOMS.map((r) => ({ ...r, by: "", at: 0 })),
+      ...made.map((m) => ({ id: m.id, name: m.name, blurb: m.blurb, c: m.c, by: m.byPseudo, at: m.at })),
+    ].map((r) => ({ ...r, n: count[r.id] || 0, v: visits[r.id] || 0 }));
+    all.sort((a, b) => b.n - a.n || b.v - a.v || a.at - b.at);
+    const top = all.filter((r) => r.n > 0 || r.v > 0).slice(0, 3).map((r) => r.id);
+    return all.map((r) => ({ ...r, hot: top.indexOf(r.id) }));
+  }, [made, visits, count]);
+  const topics = useMemo(() => [...TOPICS, ...made.map((m) => m.name)], [made]);
   // Everyone waiting except me, best matches for what I picked first.
   const board = useMemo(() => {
     const others = pulse.queue.filter((t) => t.uid !== me?.uid);
@@ -113,23 +128,36 @@ export default function Lobby() {
         </dl>
       </Band>
 
+      <StartCircle
+        open={making}
+        onClose={() => setMaking(false)}
+        onMade={(m) => {
+          setMaking(false);
+          nav("/live/room/" + m.id, { viewTransition: true });
+        }}
+      />
       <main className="wrap lv-main">
         <section id="rooms" className="lv-sec">
           <header className="lv-head">
             <p className="pl-kicker">Rooms</p>
             <h2>Pull up a seat by a lantern.</h2>
-            <p>Each room is a topic. Step in, read along, and say something when you're ready. No one sees your name.</p>
+            <p>Each room is a topic. Step in, read along, and say something when you're ready. No one sees your name. The busiest rooms glow first, and anyone can light a new one.</p>
+            <button type="button" className="btn ghost lv-newbtn" onClick={() => setMaking(true)}>
+              + Start a circle
+            </button>
           </header>
           <ul className="lv-lanterns">
-            {ROOMS.map((r, i) => {
-              const n = count[r.id] || 0;
+            {lanterns.map((r, i) => {
+              const n = r.n;
               return (
-                <li key={r.id} style={{ "--c": r.c, "--i": i } as React.CSSProperties}>
+                <li key={r.id} className={r.hot >= 0 ? "hot" : ""} style={{ "--c": r.c, "--i": i } as React.CSSProperties}>
                   <Link to={"/live/room/" + r.id} viewTransition className="lv-lantern">
                     <span className="lv-cord" aria-hidden="true" />
+                    {r.hot >= 0 && <span className="lv-hot">{n > 0 && r.hot === 0 ? "Busiest now" : r.hot === 0 ? "Most visited" : "Popular"}</span>}
                     <span className="lv-glass">
                       <b>{r.name}</b>
                       <small>{r.blurb}</small>
+                      {r.by && <small className="lv-by">Started by {r.by}</small>}
                       <em>
                         {n > 0 ? (
                           <>
@@ -145,6 +173,15 @@ export default function Lobby() {
                 </li>
               );
             })}
+            <li className="lv-newlantern" style={{ "--c": "#f9a505", "--i": lanterns.length } as React.CSSProperties}>
+              <button type="button" className="lv-lantern" onClick={() => setMaking(true)}>
+                <span className="lv-cord" aria-hidden="true" />
+                <span className="lv-glass">
+                  <b>+ Light a new lantern</b>
+                  <small>Start a circle for something no room covers yet. It shows on the Fireside too.</small>
+                </span>
+              </button>
+            </li>
           </ul>
         </section>
 
@@ -218,7 +255,7 @@ export default function Lobby() {
               </fieldset>
               <fieldset className="lv-topics">
                 <legend>About</legend>
-                {TOPICS.map((t) => (
+                {topics.map((t) => (
                   <button key={t} type="button" className="chip" aria-pressed={topic === t} onClick={() => setTopic(t)}>
                     {t}
                   </button>
