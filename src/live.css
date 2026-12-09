@@ -241,9 +241,10 @@
 
 /* the Circle: group voice in a room */
 .lv-roommain{display:grid;gap:18px;min-width:0}
-.cc{display:flex;align-items:center;gap:26px;flex-wrap:wrap;padding:20px 26px;border-radius:32px;background:radial-gradient(circle at 12% 50%,color-mix(in srgb,var(--c,#7b5ea7) 30%,transparent),transparent 60%),rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.cc{display:block;padding:20px 26px;border-radius:32px;background:radial-gradient(circle at 12% 50%,color-mix(in srgb,var(--c,#7b5ea7) 30%,transparent),transparent 60%),rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
 .cc.in{border-color:rgba(127,227,223,.4);box-shadow:0 30px 80px -50px #7fe3df}
-.cc-ring{position:relative;flex:none;width:170px;height:170px;border-radius:50%;border:1px dashed rgba(255,255,255,.16)}
+.cc-top{display:flex;align-items:center;gap:30px;flex-wrap:wrap}
+.cc-ring{position:relative;flex:none;width:220px;height:220px;margin:8px;border-radius:50%;border:1px dashed rgba(255,255,255,.16)}
 .cc-fire{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:radial-gradient(circle,#ffd27a,#f9a505 40%,rgba(230,68,36,.35) 70%,transparent 72%);filter:blur(1px);animation:breathe-glow 3s ease-in-out infinite}
 .cc-seat{position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;font:700 13px Quicksand,sans-serif;color:#14122a;background:radial-gradient(circle at 35% 30%,#fff 0,var(--h) 60%);box-shadow:0 0 0 2px rgba(12,16,38,.9);transition:box-shadow .15s,transform .15s}
 .cc-seat.talk{box-shadow:0 0 0 3px var(--h),0 0 26px 6px var(--h);transform:translate(-50%,-50%) scale(1.08)}
@@ -255,7 +256,7 @@
 .cc-text p{color:var(--soft);margin:0 0 14px;max-width:52ch}
 .cc-btns{display:flex;gap:8px;flex-wrap:wrap}
 .cc-btns button{border:0;border-radius:999px;padding:11px 18px;font:700 14.5px Nunito Sans,sans-serif;cursor:pointer}
-@media(max-width:860px){.cc{padding:18px;gap:16px}.cc-ring{width:130px;height:130px}.cc-seat{width:36px;height:36px;font-size:11px}}
+
 
 /* ---------- people-made circles, and the busiest rooms first ---------- */
 .lv-newbtn{margin-top:14px}
@@ -313,3 +314,40 @@
 .sc-mode input{position:absolute;opacity:0;pointer-events:none}
 .sc-mode b{font-size:.9rem}.sc-mode small{font-size:.75rem;opacity:.75;line-height:1.35}
 @media (max-width:560px){.sc-mode{grid-template-columns:1fr}}
+
+/* Circle seats with avatars, hands and mute */
+.cc-seat{width:52px;height:52px;font-size:0}
+.cc-seat .cc-av{font-size:26px;line-height:1}
+.cc-seat small{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:3px;font:700 10.5px Nunito Sans,sans-serif;white-space:nowrap;color:inherit;opacity:.85;max-width:70px;overflow:hidden;text-overflow:ellipsis}
+.cc-seat.me{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--h)}
+.cc-seat.wait{opacity:.6}
+.cc-seat.bad{opacity:.45;filter:grayscale(.8)}
+.cc-seat i{position:absolute;font-style:normal;font-size:15px;line-height:1;background:#fff;border-radius:50%;padding:3px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.cc-seat .cc-mute-b{right:-7px;bottom:-4px}
+.cc-seat .cc-hand-b{right:-8px;top:-8px;animation:cc-wave 1.2s ease-in-out infinite;transform-origin:70% 90%}
+@keyframes cc-wave{0%,100%{transform:rotate(0)}30%{transform:rotate(-16deg)}60%{transform:rotate(10deg)}}
+.cc-btns .cc-hand{background:#fff3d6;color:#8a5a00}
+.cc-btns .cc-hand.on{background:#f9a505;color:#3a2400}
+.cc-btns .vc-mute.on{background:#ffe1d8;color:#a83416}
+.cc-btns .cc-avbtn{background:rgba(255,255,255,.85);color:#0b2243;display:inline-flex;align-items:center;gap:6px}
+.cc-btns .cc-avbtn span{font-size:20px;line-height:1}
+.cc-pick{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:12px;max-width:380px;padding:10px;border-radius:18px;background:rgba(255,255,255,.9);box-shadow:0 12px 30px -16px rgba(11,34,67,.4)}
+.cc-pick button{border:0;background:transparent;font-size:24px;padding:6px 0;border-radius:12px;cursor:pointer}
+.cc-pick button:hover,.cc-pick button[aria-selected=true]{background:#ffe8d6}
+.cc-tap{display:block;margin:0 0 12px;border:0;border-radius:999px;padding:11px 18px;font:800 14.5px Nunito Sans,sans-serif;background:#01878a;color:#fff;cursor:pointer;animation:breathe-glow 2s ease-in-out infinite}
+.cc-roster{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px dashed rgba(11,34,67,.15);display:flex;flex-wrap:wrap;gap:8px}
+.cc-roster li{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid color-mix(in srgb,var(--h) 35%,transparent);font-size:14px}
+.cc-roster li.talk{box-shadow:0 0 0 2px var(--h),0 0 16px -2px var(--h)}
+.cc-roster .cc-av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:radial-gradient(circle at 35% 30%,#fff 0,var(--h) 70%)}
+.cc-roster b{font-weight:700}
+.cc-up{font-style:normal;font-weight:800;font-size:12px;color:#8a5a00;background:#fff0c4;border-radius:999px;padding:2px 8px}
+.cc-st{font-size:12px;opacity:.75}
+.cc-st.talk{color:#01878a;opacity:1;font-weight:700}
+.cc-st.mute{color:#a83416}
+.cc-st.bad{color:#a83416;opacity:1}
+.cc-warn{margin:12px 0 0;font-size:13.5px;color:#a83416}
+[data-theme=dark] .cc-roster li{background:rgba(255,255,255,.07)}
+[data-theme=dark] .cc-pick{background:#3a2530}
+[data-theme=dark] .cc-btns .cc-avbtn{background:rgba(255,255,255,.12);color:inherit}
+@media(max-width:860px){.cc{padding:18px}.cc-top{gap:12px;justify-content:center}.cc-ring{width:190px;height:190px}.cc-seat{width:44px;height:44px}.cc-seat .cc-av{font-size:22px}.cc-pick{grid-template-columns:repeat(6,1fr)}}
+.cc-seat.mute{filter:none}.cc-seat.mute .cc-av{opacity:.7}
