@@ -14,6 +14,8 @@ export default function Colours() {
   const [a2, setA2] = useState("Grounded");
   const [intent, setIntent] = useState("Finding steady ground amidst change");
   const pts = s.profile.points;
+  // The header sky is painted from your own recent check-ins, newest at the horizon.
+  const skyColors = s.profile.auras.slice(-8).flatMap((l) => [EC[l.a] || "#2d5b9a", EC[l.b] || "#7b5ea7"]);
   const unlocked = PALS.filter((p) => pts >= p.need).length;
   const next = PALS.find((p) => p.need > pts);
   const doneToday = s.profile.auras.some((l) => l.d === today());
@@ -27,11 +29,9 @@ export default function Colours() {
   };
 
   return (
-    <section>
-      <Band>
-        <h1>
-          Turn feelings into <span className="hl3">colour</span>
-        </h1>
+    <section className="place place-sky">
+      <Band place="sky" kicker="Your Sky" colors={skyColors}>
+        <h1>Your sky, painted by <span className="hl3">how you feel.</span></h1>
         <p className="lead">Every emotion has its own colour. Check in each day to paint your aura, earn colour points across Ventiy, and unlock palettes inspired by African landscapes that re-theme the whole app.</p>
         <div className="stats">
           <span>

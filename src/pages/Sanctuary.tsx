@@ -74,11 +74,9 @@ export default function Sanctuary() {
   const support = Object.values(s.profile.reacted).reduce((n, a) => n + a.length, 0);
   const guest = s.mode === "demo" || !!s.account?.isAnonymous;
   return (
-    <section>
-      <Band>
-        <h1>
-          Your <span className="hl1">sanctuary</span>
-        </h1>
+    <section className="place place-sanctuary">
+      <Band place="sanctuary" kicker="Your Sanctuary">
+        <h1>Your own corner of <span className="hl3">the night sky.</span></h1>
         <p className="lead">
           {guest ? "You're browsing as an anonymous guest. Create an account to keep your journal, points and vents safe across devices." : `Signed in as ${s.account?.email}. Your email is never shown to the community.`}
         </p>

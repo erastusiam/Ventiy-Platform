@@ -57,12 +57,10 @@ export default function Heal() {
   };
 
   return (
-    <section>
-      <Band>
-        <h1>
-          From release to <span className="hl1">real care</span>
-        </h1>
-        <p className="lead">Book licensed therapists one-on-one, or join small group sessions at a fraction of the cost. Or take a minute to breathe right now.</p>
+    <section className="place place-clearing">
+      <Band place="clearing" kicker="The Clearing">
+        <h1>Step into the <span className="hl3">morning light.</span></h1>
+        <p className="lead">When you're ready for more, care is close. Book a licensed therapist one-on-one, join a small group at a fraction of the cost, or just breathe with us now.</p>
         <div className="stats">
           <span>
             <b>{COHORTS.length}</b> group sessions

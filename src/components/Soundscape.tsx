@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 const SOUNDS = [
+  ["fire", "Fireside crackle"],
   ["rain", "Tropical rain"],
   ["ocean", "Indian Ocean waves"],
   ["wind", "Highland wind"],
@@ -39,10 +40,16 @@ export function Soundscape() {
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
     let last = 0;
+    let pop = 0;
     for (let i = 0; i < len; i++) {
       const w = Math.random() * 2 - 1;
       if (k === "rain") d[i] = w;
-      else {
+      else if (k === "fire") {
+        // low rumble plus sparse, quickly fading pops
+        last = (last + 0.02 * w) / 1.02;
+        pop = Math.random() < 0.00035 ? (Math.random() * 0.8 + 0.4) * (Math.random() < 0.5 ? -1 : 1) : pop * 0.985;
+        d[i] = last * 2.2 + pop * w;
+      } else {
         last = (last + 0.02 * w) / 1.02;
         d[i] = last * 3.5;
       }
@@ -53,9 +60,12 @@ export function Soundscape() {
     const f = ctx.createBiquadFilter();
     const g = ctx.createGain();
     g.gain.value = 0;
-    g.gain.linearRampToValueAtTime(k === "rain" ? 0.18 : 0.35, ctx.currentTime + 1.5);
+    g.gain.linearRampToValueAtTime(k === "rain" ? 0.18 : k === "fire" ? 0.3 : 0.35, ctx.currentTime + 1.5);
     src.connect(f).connect(g).connect(ctx.destination);
-    if (k === "rain") {
+    if (k === "fire") {
+      f.type = "lowpass";
+      f.frequency.value = 3200;
+    } else if (k === "rain") {
       f.type = "bandpass";
       f.frequency.value = 1800;
       f.Q.value = 0.5;

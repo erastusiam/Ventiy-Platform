@@ -11,6 +11,7 @@ import Journal from "./pages/Journal";
 import Sanctuary from "./pages/Sanctuary";
 import VentPage from "./pages/Vent";
 import "./styles.css";
+import "./places.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

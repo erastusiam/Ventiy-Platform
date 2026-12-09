@@ -182,7 +182,7 @@ export default function Home() {
           <h1 className="rv">Some feelings are too heavy to carry alone.</h1>
           <p className="c-lead rv d1">Ventiy is a safe, anonymous place to say what you really feel, let it go, and slowly feel lighter. Peers who understand, gentle AI insight, and real therapists when you need more.</p>
           <div className="c-acts rv d2">
-            <Link className="c-btn hot" to="/vent">
+            <Link viewTransition className="c-btn hot" to="/vent">
               Start venting anonymously
             </Link>
             <a className="c-btn line" href="#how">
@@ -375,21 +375,21 @@ export default function Home() {
             <h2 className="rv">When you're ready for more, care is close.</h2>
             <p className="c-p rv d1">Ventiy bridges the gap between letting it out and getting support. Licensed, culturally aware professionals, at prices that make sense here.</p>
             <div className="c-offers">
-              <Link to="/heal" className="c-offer rv d1" style={{ ["--c" as string]: "#01878a" }}>
+              <Link viewTransition to="/heal" className="c-offer rv d1" style={{ ["--c" as string]: "#01878a" }}>
                 <i>1</i>
                 <div>
                   <b>Small group sessions</b>
                   <span>8 to 12 people, led by a licensed professional, for far less than a solo session.</span>
                 </div>
               </Link>
-              <Link to="/heal" className="c-offer rv d2" style={{ ["--c" as string]: "#e64424" }}>
+              <Link viewTransition to="/heal" className="c-offer rv d2" style={{ ["--c" as string]: "#e64424" }}>
                 <i>2</i>
                 <div>
                   <b>One-on-one therapy</b>
                   <span>Private virtual sessions in English and Swahili.</span>
                 </div>
               </Link>
-              <Link to="/journal" className="c-offer rv d3" style={{ ["--c" as string]: "#7b5ea7" }}>
+              <Link viewTransition to="/journal" className="c-offer rv d3" style={{ ["--c" as string]: "#7b5ea7" }}>
                 <i>3</i>
                 <div>
                   <b>Guided tools, any time</b>
@@ -440,10 +440,10 @@ export default function Home() {
           <h2 className="rv">It's morning somewhere in you.</h2>
           <p className="rv d1">Join the first Ventiy circles. Anonymous, free to start, and built for young people across Africa.</p>
           <div className="c-acts rv d2">
-            <Link className="c-btn hot" to="/vent">
+            <Link viewTransition className="c-btn hot" to="/vent">
               Start venting anonymously
             </Link>
-            <Link className="c-btn light" to="/heal">
+            <Link viewTransition className="c-btn light" to="/heal">
               Find a therapist
             </Link>
           </div>
