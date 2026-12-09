@@ -65,7 +65,7 @@ service cloud.firestore {
     }
 
     // ---------- Live: presence, topic rooms, matching and private chats ----------
-    function rooms() { return ['stress', 'campus', 'hustle', 'family', 'heart', 'grief', 'lonely', 'night', 'lobby', 'linkup', 'site']; }
+    function rooms() { return ['stress', 'campus', 'hustle', 'family', 'heart', 'grief', 'lonely', 'night', 'low', 'wins', 'lobby', 'linkup', 'site']; }
     // A room is one of the fixed rooms, or a circle someone started.
     function roomOk(room) { return room in rooms() || (room is string && room.matches('^u-[a-z0-9-]{3,40}$') && exists(/databases/$(database)/documents/circles/$(room))); }
     function msgOk(d) {

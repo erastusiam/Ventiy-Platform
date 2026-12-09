@@ -31,6 +31,8 @@ export const ROOMS: Room[] = [
   { id: "grief", name: "Grief and loss", blurb: "Missing someone, and the silence around it.", c: "#4b5d79" },
   { id: "lonely", name: "Loneliness and belonging", blurb: "New city, new school, or just feeling unseen.", c: "#6b7f99" },
   { id: "night", name: "Night owls", blurb: "Can't sleep? The 2 a.m. room is always open.", c: "#0f8b8d" },
+  { id: "low", name: "Low days", blurb: "When everything feels heavy, grey or far away.", c: "#8a6fb0" },
+  { id: "wins", name: "Healing and small wins", blurb: "Good days, tiny victories and how far you've come.", c: "#f9a505" },
 ];
 
 export const TOPICS = ["Anything", ...ROOMS.map((r) => r.name)];
@@ -366,6 +368,8 @@ const SEED: Record<string, [string, string][]> = {
   grief: [["Misty Dune", "Some mornings I still reach for my phone to call her."], ["Golden Ibis", "Sending you a warm hug. Grief is love with nowhere to go."]],
   lonely: [["Quiet Sunbird", "New city, new job, no friends yet. Evenings are the hardest."], ["Open Acacia", "Evenings are hard for me too. Glad you said something here."]],
   night: [["Night Kingfisher", "2 a.m. and wide awake again."], ["Moonlit Impala", "Same. Want to just keep each other company for a bit?"]],
+  low: [["Still Heron", "Couldn't get out of bed until noon today."], ["Gentle Baobab", "You got up, and you came here. That counts. I'm glad you're here."]],
+  wins: [["Sunlit Sparrow", "First week without a panic attack!"], ["Amber Acacia", "That's huge. Proud of you, honestly."]],
 };
 
 function demoLive(): Live {
