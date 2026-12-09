@@ -27,7 +27,7 @@ export default function Insights() {
     setBusy(true);
     setRes(await analyse(t, await s.idToken()));
     setBusy(false);
-    if (window.innerWidth < 860) resRef.current?.scrollIntoView({ behavior: "smooth" });
+    setTimeout(() => resRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
   const col = res ? EC[res.emotion] || "#01878a" : "";
   const link = res ? LINKS[res.next] || LINKS.journal : LINKS.journal;
@@ -38,93 +38,91 @@ export default function Insights() {
         <h1>Write it on the water. <span className="hl1">See it clearly.</span></h1>
         <p className="lead">Let your thoughts settle like a lake at night. Ventiy's AI reflects them back: the feeling underneath, any thinking traps, a kinder way to see it, and one small step.</p>
       </Band>
-      <main className="wrap">
-        <div className="grid2">
-          <div className="card" style={{ display: "grid", gap: 14 }}>
-            <p style={{ fontWeight: 700 }}>Start from a real-life example, or write your own</p>
-            <div className="scen">
-              {SCEN.map((x, i) => (
-                <button key={x[1]} type="button" aria-pressed={i === sc} onClick={() => (setSc(i), setText(x[2]))}>
-                  <small>{x[0]}</small>
-                  {x[1]}
-                </button>
-              ))}
-            </div>
-            <label className="f">
-              What is going on?
-              <textarea maxLength={2000} style={{ minHeight: 170 }} value={text} onChange={(e) => (setText(e.target.value), setSc(-1))} />
-            </label>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <span className="small muted">Private: this text is not posted or saved.</span>
-              <button className="btn" type="button" onClick={go} disabled={busy}>
-                {busy ? "Reflecting…" : "Analyse how I feel"}
-              </button>
-            </div>
+      <main className="wrap lk-main">
+        <div className="lk-stones" role="group" aria-label="Start from a real-life example">
+          <span>Start from a real moment:</span>
+          {SCEN.map((x, i) => (
+            <button key={x[1]} type="button" aria-pressed={i === sc} onClick={() => (setSc(i), setText(x[2]))} style={{ ["--d" as string]: `${i * 70}ms` }}>
+              {x[1]}
+            </button>
+          ))}
+        </div>
+
+        <div className={"lk-surface" + (busy ? " busy" : "")}>
+          <label htmlFor="lk-text" className="lk-ask">
+            What's stirring beneath the surface?
+          </label>
+          <textarea id="lk-text" className="lk-text" maxLength={2000} value={text} onChange={(e) => (setText(e.target.value), setSc(-1))} placeholder="Write it the way you'd say it to a friend…" />
+          <div className="lk-line" aria-hidden="true" />
+          <div className="lk-go">
+            <span>Private. Nothing you write here is posted or saved.</span>
+            <button type="button" onClick={go} disabled={busy} className="lk-settle">
+              <i aria-hidden="true" />
+              {busy ? "Letting it settle…" : "Let it settle"}
+            </button>
           </div>
-          <div className="card res" ref={resRef} aria-live="polite" key={res ? res.summary : "empty"} style={{ ["--c" as string]: col || "#4fd0cf" }}>
-            {!res ? (
-              <>
-                <h2 style={{ fontSize: 22 }}>Your reflection appears here</h2>
-                <p className="muted">Pick an example or write your own, then press Analyse. You'll see the main emotion and its intensity, any thinking traps, a kinder reframe, a body reset and a next step inside Ventiy.</p>
-                <div className="gauge">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <i key={i} />
+          {busy && (
+            <div className="lk-rings" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
+          )}
+        </div>
+
+        <div className="lk-reflection" ref={resRef} aria-live="polite" key={res ? res.summary : "empty"} style={{ ["--c" as string]: col || "#7fe3df" }}>
+          {!res ? (
+            <p className="lk-wait">Your reflection will rise here: the feeling underneath, how strong it is, any thinking traps, a kinder way to see it, and one small next step.</p>
+          ) : (
+            <>
+              {res.crisis && (
+                <div className="help">
+                  <b>You matter, and help is available now.</b>
+                  <p>Kenya Red Cross 1199 · Befrienders Kenya +254 722 178 177 · Emergency 999 or 112</p>
+                </div>
+              )}
+              <p className="lk-k">Underneath, it sounds like</p>
+              <div className="lk-word">
+                <h2>{res.emotion}</h2>
+                <h2 className="lk-mirror" aria-hidden="true">
+                  {res.emotion}
+                </h2>
+              </div>
+              <div className="lk-intensity" aria-label={`Intensity ${res.intensity} of 5`}>
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <i key={i} className={i <= res.intensity ? "on" : ""} style={{ ["--i" as string]: i }} />
+                ))}
+                <span>intensity {res.intensity} of 5</span>
+              </div>
+              <p className="lk-summary">{res.summary}</p>
+              {res.patterns.length ? (
+                <div className="lk-pats">
+                  {res.patterns.map((p, i) => (
+                    <div className="lk-pat" key={i} style={{ animationDelay: `${0.5 + i * 0.2}s` }}>
+                      <b>{p.name}</b>
+                      {p.quote && <s>“{p.quote}”</s>}
+                      <span>{p.reframe}</span>
+                    </div>
                   ))}
                 </div>
-              </>
-            ) : (
-              <>
-                {res.crisis && (
-                  <div className="help">
-                    <b>You matter, and help is available now.</b>
-                    <p>Kenya Red Cross 1199 · Befrienders Kenya +254 722 178 177 · Emergency 999 or 112</p>
-                  </div>
-                )}
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <span className="av" style={{ ["--c" as string]: col, width: 48, height: 48 }} />
-                  <div>
-                    <p className="small muted">Main emotion</p>
-                    <h2 style={{ fontSize: 26 }}>{res.emotion}</h2>
-                  </div>
-                </div>
+              ) : (
+                <p className="lk-calm">No strong thinking traps noticed. Your view sounds balanced.</p>
+              )}
+              <div className="lk-body">
+                <i aria-hidden="true" />
                 <div>
-                  <p className="small muted" style={{ marginBottom: 6 }}>
-                    Intensity {res.intensity} of 5
-                  </p>
-                  <div className="gauge">
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <i key={i} style={i <= res.intensity ? { background: col } : undefined} />
-                    ))}
-                  </div>
-                </div>
-                <p style={{ fontSize: 17 }}>{res.summary}</p>
-                {res.patterns.length ? (
-                  <div style={{ display: "grid", gap: 12 }}>
-                    <h3>Thinking patterns noticed</h3>
-                    {res.patterns.map((p, i) => (
-                      <div className="pat" key={i}>
-                        <b>{p.name}</b>
-                        {p.quote && <q>{p.quote}</q>}
-                        <span>Try instead: {p.reframe}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="muted">No strong thinking traps noticed. Your view sounds balanced.</p>
-                )}
-                <div className="ins">
-                  <b>Body reset</b>
+                  <b>For your body, right now</b>
                   {res.body}
                 </div>
-                <Link className="btn" to={link[0]}>
-                  {link[1]}
-                </Link>
-                <p className="small muted">
-                  {res.offline ? "Quick on-device estimate (AI was unavailable). " : ""}Ventiy's AI offers reflections, not a diagnosis.
-                </p>
-              </>
-            )}
-          </div>
+              </div>
+              <Link className="lk-next" to={link[0]} viewTransition>
+                {link[1]} →
+              </Link>
+              <p className="lk-fine">
+                {res.offline ? "Quick on-device estimate (AI was unavailable). " : ""}Ventiy's AI offers reflections, not a diagnosis.
+              </p>
+            </>
+          )}
         </div>
       </main>
     </section>
