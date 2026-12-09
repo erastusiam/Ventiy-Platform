@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Circle } from "../../components/Circle";
 import { hue, LiveTalk, useMe } from "../../components/LiveTalk";
 import { live, ROOMS, type Msg, type Person } from "../../lib/live";
 
@@ -11,9 +12,18 @@ export default function Room() {
   const [people, setPeople] = useState<Person[]>([]);
   const [, bump] = useState(0);
 
-  useEffect(() => (room ? live.watchRoom(room.id, setMsgs) : undefined), [room]);
-  useEffect(() => live.watchPresence((p) => setPeople(p.filter((x) => x.room === id))), [id]);
-  useEffect(() => (room && me ? live.enterRoom(room.id, me) : undefined), [room, me?.uid, me?.pseudo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(
+    () => (room ? live.watchRoom(room.id, setMsgs) : undefined),
+    [room],
+  );
+  useEffect(
+    () => live.watchPresence((p) => setPeople(p.filter((x) => x.room === id))),
+    [id],
+  );
+  useEffect(
+    () => (room && me ? live.enterRoom(room.id, me) : undefined),
+    [room, me?.uid, me?.pseudo],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!room)
     return (
@@ -27,10 +37,17 @@ export default function Room() {
       </section>
     );
 
-  const here = [...new Map([...people, ...(me ? [{ ...me, room: id }] : [])].map((p) => [p.uid, p])).values()];
+  const here = [
+    ...new Map(
+      [...people, ...(me ? [{ ...me, room: id }] : [])].map((p) => [p.uid, p]),
+    ).values(),
+  ];
 
   return (
-    <section className="place place-gathering lv-room" style={{ "--c": room.c } as React.CSSProperties}>
+    <section
+      className="place place-gathering lv-room"
+      style={{ "--c": room.c } as React.CSSProperties}
+    >
       <div className="lv-roomtop">
         <div className="wrap">
           <Link to="/live" viewTransition className="lv-back">
@@ -42,22 +59,32 @@ export default function Room() {
         </div>
       </div>
       <main className="wrap lv-roomgrid">
-        <LiveTalk
-          me={me}
-          msgs={msgs}
-          onSend={(t) => live.sendRoom(room.id, me!, t)}
-          onReport={(m, r) => live.report("room:" + room.id, m, me!, r)}
-          onBlock={() => bump((n) => n + 1)}
-          placeholder={`Say something to the ${room.name.toLowerCase()} room…`}
-          empty="It's quiet in here. Say hello, someone may be reading."
-        />
+        <div className="lv-roommain">
+          <Circle room={room.id} roomName={room.name} me={me} />
+          <LiveTalk
+            me={me}
+            msgs={msgs}
+            onSend={(t) => live.sendRoom(room.id, me!, t)}
+            onReport={(m, r) => live.report("room:" + room.id, m, me!, r)}
+            onBlock={() => bump((n) => n + 1)}
+            placeholder={`Say something to the ${room.name.toLowerCase()} room…`}
+            empty="It's quiet in here. Say hello, someone may be reading."
+          />
+        </div>
         <aside className="lv-side">
           <h3>
             Here now <span>{here.length}</span>
           </h3>
           <ul className="lv-people">
             {here.slice(0, 30).map((p) => (
-              <li key={p.uid} style={{ "--h": p.uid === me?.uid ? "#01878a" : hue(p.uid) } as React.CSSProperties}>
+              <li
+                key={p.uid}
+                style={
+                  {
+                    "--h": p.uid === me?.uid ? "#01878a" : hue(p.uid),
+                  } as React.CSSProperties
+                }
+              >
                 <i />
                 {p.uid === me?.uid ? `${p.pseudo} (you)` : p.pseudo}
               </li>

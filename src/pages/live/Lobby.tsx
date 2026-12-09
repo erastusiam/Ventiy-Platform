@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Band } from "../../components/Band";
 import { Roll, usePulse } from "../../components/LivePulse";
 import { hue, useMe } from "../../components/LiveTalk";
-import { goodFor, live, ROOMS, TOPICS, WANTS, type Ticket, type Want } from "../../lib/live";
+import { goodFor, live, ROOMS, TOPICS, WANTS, type Ticket, type Via, type Want } from "../../lib/live";
 import { useStore } from "../../lib/store";
 
 const THEY: Record<Want, [string, string]> = {
@@ -31,6 +31,7 @@ export default function Lobby() {
   const [joining, setJoining] = useState("");
   const [want, setWant] = useState<Want>("vent");
   const [topic, setTopic] = useState("Anything");
+  const [via, setVia] = useState<Via>("text");
   const [seeking, setSeeking] = useState(0); // time we started looking, 0 when not
   const [now, setNow] = useState(Date.now());
 
@@ -44,7 +45,7 @@ export default function Lobby() {
 
   useEffect(() => {
     if (!seeking || !me) return;
-    const stop = live.findMatch(me, topic, want, (id) => nav("/live/chat/" + id, { viewTransition: true }));
+    const stop = live.findMatch(me, topic, want, (id) => nav("/live/chat/" + id, { viewTransition: true }), via);
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
       stop();
@@ -60,8 +61,8 @@ export default function Lobby() {
   // Everyone waiting except me, best matches for what I picked first.
   const board = useMemo(() => {
     const others = pulse.queue.filter((t) => t.uid !== me?.uid);
-    return others.map((t) => ({ t, good: goodFor(want, topic, t) })).sort((a, b) => Number(b.good) - Number(a.good));
-  }, [pulse.queue, me?.uid, want, topic]);
+    return others.map((t) => ({ t, good: goodFor(want, topic, t, via) })).sort((a, b) => Number(b.good) - Number(a.good));
+  }, [pulse.queue, me?.uid, want, topic, via]);
   const connect = async (t: Ticket) => {
     if (!me || joining) return;
     setJoining(t.uid);
@@ -168,7 +169,7 @@ export default function Lobby() {
                     <div>
                       <b>{t.pseudo}</b>
                       <small>
-                        {THEY[t.want][0]} · {t.topic === "Anything" ? "any topic" : t.topic} · {mins(t.at)}
+                        {t.via === "voice" ? "🎙 Voice Vent" : "💬 chat"} · {THEY[t.want][0]} · {t.topic === "Anything" ? "any topic" : t.topic} · {mins(t.at)}
                       </small>
                       {good && <em>Good match for you</em>}
                     </div>
@@ -200,6 +201,21 @@ export default function Lobby() {
                   </label>
                 ))}
               </fieldset>
+              <fieldset className="lv-wants lv-via">
+                <legend>How do you want to connect?</legend>
+                {(
+                  [
+                    ["text", "💬 Text chat", "Type at your own pace. Nobody hears your voice."],
+                    ["voice", "🎙 Voice Vent", "Talk it out inside Ventiy. Voice only: no camera, no phone number."],
+                  ] as [Via, string, string][]
+                ).map(([v, label, sub]) => (
+                  <label key={v} className={"lv-want" + (via === v ? " on" : "")}>
+                    <input type="radio" name="via" value={v} checked={via === v} onChange={() => setVia(v)} />
+                    <b>{label}</b>
+                    <small>{sub}</small>
+                  </label>
+                ))}
+              </fieldset>
               <fieldset className="lv-topics">
                 <legend>About</legend>
                 {TOPICS.map((t) => (
@@ -222,7 +238,10 @@ export default function Lobby() {
                 <span className="b" />
                 <span className="ring" />
               </div>
-              <h3>{LOOKING[want]}…</h3>
+              <h3>
+                {LOOKING[want]}
+                {via === "voice" ? " for a Voice Vent" : ""}…
+              </h3>
               <p>
                 {topic === "Anything" ? "Any topic" : topic} · {waited}s
               </p>

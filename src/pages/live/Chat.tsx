@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CrisisCard, LiveTalk, useMe } from "../../components/LiveTalk";
+import { VoiceCall } from "../../components/VoiceCall";
 import { listenerReply } from "../../lib/ai";
 import { useStore } from "../../lib/store";
 import { block, live, type ChatMeta, type Msg } from "../../lib/live";
@@ -68,7 +69,8 @@ function PeerChat({ id }: { id: string }) {
   };
 
   return (
-    <Shell title={`You and ${name}`} sub={`Talking about ${meta.topic === "Anything" ? "whatever's on your mind" : meta.topic.toLowerCase()}. Be gentle with each other.`} onEnd={end} ended={ended}>
+    <Shell title={`You and ${name}`} sub={`${meta.via === "voice" ? "Voice Vent · " : ""}Talking about ${meta.topic === "Anything" ? "whatever's on your mind" : meta.topic.toLowerCase()}. Be gentle with each other.`} onEnd={end} ended={ended}>
+      <VoiceCall chatId={id} me={me} other={other} otherName={name} open={!ended} big={meta.via === "voice"} />
       <LiveTalk
         me={me}
         msgs={msgs}

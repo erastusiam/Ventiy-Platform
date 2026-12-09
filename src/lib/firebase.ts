@@ -1,6 +1,6 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 
 const cfg = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
@@ -19,4 +19,10 @@ if (firebaseEnabled) {
   app = initializeApp(cfg);
   auth = getAuth(app);
   db = getFirestore(app);
+}
+
+// Local testing only: point at the Firebase emulators (npx firebase-tools emulators:start --only auth,firestore).
+if (firebaseEnabled && import.meta.env.VITE_FIREBASE_EMULATORS === "1") {
+  connectAuthEmulator(auth!, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db!, "127.0.0.1", 8089);
 }

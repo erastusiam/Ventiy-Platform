@@ -78,6 +78,27 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    // Circles: group voice in a room. Each person keeps their own seat; handshakes are between two people.
+    match /rooms/{room}/circle/{uid} {
+      allow read: if signedIn() && room in rooms();
+      allow create, update: if isOwner(uid) && room in rooms() && str(request.resource.data.pseudo, 40)
+        && str(request.resource.data.sess, 20) && request.resource.data.seen == request.time;
+      allow delete: if isOwner(uid);
+    }
+    // The pair id is "a~sessA~b~sessB", so membership can be checked even before the handshake exists.
+    match /rooms/{room}/pairs/{pid} {
+      function inPair() { return signedIn() && (pid.split('~')[0] == request.auth.uid || pid.split('~')[2] == request.auth.uid); }
+      allow read: if inPair();
+      allow create: if inPair() && request.resource.data.a == request.auth.uid && pid.split('~')[0] == request.auth.uid
+        && request.resource.data.b == pid.split('~')[2] && str(request.resource.data.offer, 20000);
+      allow update: if inPair() && request.auth.uid == resource.data.b
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer']) && str(request.resource.data.answer, 20000);
+      match /ice/{iceId} {
+        allow read: if inPair();
+        allow create: if inPair() && request.resource.data.from == request.auth.uid && str(request.resource.data.c, 2000);
+      }
+    }
+
     match /rooms/{room}/messages/{msgId} {
       allow read: if signedIn() && room in rooms();
       allow create: if signedIn() && room in rooms() && msgOk(request.resource.data);
@@ -89,7 +110,8 @@ service cloud.firestore {
     match /queue/{uid} {
       allow read: if signedIn();
       allow create: if isOwner(uid) && request.resource.data.uid == uid && request.resource.data.status == 'waiting'
-        && str(request.resource.data.pseudo, 40) && str(request.resource.data.topic, 60) && request.resource.data.want in ['vent', 'listen', 'talk'];
+        && str(request.resource.data.pseudo, 40) && str(request.resource.data.topic, 60) && request.resource.data.want in ['vent', 'listen', 'talk']
+        && (!('via' in request.resource.data) || request.resource.data.via in ['text', 'voice']);
       allow update: if isOwner(uid) || (signedIn()
         && resource.data.status == 'waiting'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'chatId'])
@@ -117,6 +139,26 @@ service cloud.firestore {
         allow create: if signedIn() && request.auth.uid in members()
           && get(/databases/$(database)/documents/chats/$(chatId)).data.open == true
           && msgOk(request.resource.data);
+      }
+
+      // Voice calls: only the two members can ring, answer, hang up or exchange connection details.
+      match /calls/{sid} {
+        allow read: if signedIn() && request.auth.uid in members();
+        allow create: if signedIn() && request.auth.uid in members()
+          && get(/databases/$(database)/documents/chats/$(chatId)).data.open == true
+          && request.resource.data.from == request.auth.uid && request.resource.data.status == 'ringing'
+          && str(request.resource.data.offer, 20000) && request.resource.data.at == request.time;
+        allow update: if signedIn() && request.auth.uid in members()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'status', 'endedBy'])
+          && request.resource.data.status in ['live', 'ended']
+          && (!('answer' in request.resource.data) || str(request.resource.data.answer, 20000))
+          && (!('endedBy' in request.resource.data) || request.resource.data.endedBy == request.auth.uid);
+
+        match /ice/{iceId} {
+          allow read: if signedIn() && request.auth.uid in members();
+          allow create: if signedIn() && request.auth.uid in members()
+            && request.resource.data.from == request.auth.uid && str(request.resource.data.c, 2000);
+        }
       }
     }
 
