@@ -76,7 +76,9 @@ export function Layout() {
           <span>
             <a href="https://www.ventiysolutions.org">www.ventiysolutions.org</a> · <a href="mailto:info@ventiysolutions.org">info@ventiysolutions.org</a> · WhatsApp 0702 208 093
           </span>
-          <span>© {new Date().getFullYear()} Ventiy Solutions</span>
+          <span>
+            <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link> · © {new Date().getFullYear()} Ventiy Solutions
+          </span>
         </div>
       </footer>
       <HelpDialog open={help} onClose={() => setHelp(false)} />
