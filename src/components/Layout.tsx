@@ -3,6 +3,9 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useStore } from "../lib/store";
 import { initials } from "../lib/util";
 import { HelpDialog } from "./HelpDialog";
+import { LivePulse } from "./LivePulse";
+import { useMe } from "./LiveTalk";
+import { live } from "../lib/live";
 import { ReleaseDialog } from "./ReleaseDialog";
 import { Soundscape } from "./Soundscape";
 
@@ -21,6 +24,9 @@ export function Layout() {
   const [help, setHelp] = useState(false);
   const [rel, setRel] = useState(false);
   const loc = useLocation();
+  const me = useMe();
+  // Count this visitor as online for the live pulse, wherever they are on the site.
+  useEffect(() => (me ? live.online(me) : undefined), [me?.uid, me?.pseudo]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loc.hash) window.scrollTo(0, 0);
   }, [loc.pathname, loc.hash]);
@@ -28,6 +34,7 @@ export function Layout() {
     <>
       <div className="crisis">
         <span>Ventiy is a peer support space, not an emergency service.</span>
+        <LivePulse />
         <button type="button" onClick={() => setHelp(true)}>
           Crisis helplines and resources
         </button>
