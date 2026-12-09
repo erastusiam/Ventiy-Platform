@@ -21,7 +21,7 @@ Therapist listings other than Joy Mwende are placeholders in `src/lib/constants.
 ## Stack
 
 - **Frontend:** React 19, Vite, TypeScript, React Router
-- **Accounts and data:** Firebase Authentication (anonymous guests, email and Google) and Cloud Firestore
+- **Accounts and data:** Firebase Authentication (email and Google, then a chosen Ventiy name) and Cloud Firestore
 - **AI:** a Vercel serverless function (`api/insight.ts`) that calls Claude (`claude-opus-5-5`) with structured outputs. The API key stays on the server.
 - **Hosting:** Vercel (static site plus `/api`)
 
@@ -40,7 +40,7 @@ To use Firebase locally, copy `.env.example` to `.env.local` and fill in the `VI
 
 1. **Firebase** (free Spark plan is enough to start)
    - Create a project at console.firebase.google.com and add a Web app. Copy its config into the `VITE_FIREBASE_*` variables.
-   - Authentication: enable **Anonymous**, **Email/Password** and **Google**. Add your domain (for example `ventiysolutions.org`) under Authorized domains.
+   - Authentication: enable **Email/Password** and **Google** (everyone signs in, then chooses a Ventiy name; only the name is shown). Add your domain (for example `ventiysolutions.org`) under Authorized domains.
    - Firestore: create a database, then deploy the rules: `npx firebase-tools deploy --only firestore:rules`.
    - Project settings > Service accounts > Generate new private key. Keep the JSON safe and never commit it.
 2. **Anthropic:** create an API key at console.anthropic.com.

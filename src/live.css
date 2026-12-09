@@ -179,3 +179,25 @@
 .lv-board li small{color:var(--soft);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lv-board li em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--h)}
 .lv-board li .btn{flex:none;border-radius:999px;padding:10px 16px;font-size:14px}
+
+/* sign in and choose a name */
+.gate-wait{min-height:60vh;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--soft);font-weight:700}
+.gate-dot{width:12px;height:12px;border-radius:50%;background:#ffd27a;animation:alive 1.6s infinite}
+.gate-main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:48px;align-items:start;padding:40px max(4vw,16px) 100px}
+.gate .card.auth{background:rgba(24,28,58,.85);border:1px solid var(--line);color:var(--ink);border-radius:28px;padding:28px}
+.gate .tabs2{background:rgba(0,0,0,.3)}
+.gate .tabs2 button{color:var(--soft)}
+.gate .tabs2 button[aria-pressed=true]{background:#ffd27a;color:#24180a}
+.gate .muted{color:var(--soft)}
+.gate .btn.quiet{background:#fff;color:#0b2243}
+.gate-steps{list-style:none;margin:0;padding:0;counter-reset:g;display:grid;gap:22px}
+.gate-steps li{counter-increment:g;position:relative;padding-left:58px;color:var(--soft);font-size:17px;line-height:1.5}
+.gate-steps li::before{content:counter(g);position:absolute;left:0;top:-2px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:600 18px Fraunces,Georgia,serif;color:#24180a;background:#ffd27a;box-shadow:0 0 30px rgba(249,165,5,.4)}
+.gate-steps b{color:var(--ink)}
+.gate-name{grid-column:1/-1;max-width:640px;display:grid;gap:16px}
+.gate-name label{font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.gate-name input{font:600 clamp(26px,3.4vw,40px) Fraunces,Georgia,serif;padding:16px 26px;border-radius:999px;border:1px solid #ffd27a!important;background:rgba(0,0,0,.3)!important;color:#fff}
+.gate-ideas{display:flex;flex-wrap:wrap;gap:8px}
+.gate-err{margin:0;color:#ffb27a;font-weight:700}
+.gate-name .btn{justify-self:start;padding:15px 30px;font-size:17px}
+@media(max-width:860px){.gate-main{grid-template-columns:1fr}}
