@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useStore } from "../lib/store";
 import { initials } from "../lib/util";
+import { Gate } from "./Gate";
 import { HelpDialog } from "./HelpDialog";
 import { LivePulse } from "./LivePulse";
 import { useMe } from "./LiveTalk";
@@ -64,7 +65,9 @@ export function Layout() {
           </div>
         </div>
       </header>
-      <Outlet context={{ openRelease: () => setRel(true) }} />
+      <Gate>
+        <Outlet context={{ openRelease: () => setRel(true) }} />
+      </Gate>
       <footer>
         <div className="wrap">
           <span>

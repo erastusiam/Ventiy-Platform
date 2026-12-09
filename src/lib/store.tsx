@@ -7,7 +7,6 @@ import {
   linkWithPopup,
   onAuthStateChanged,
   sendPasswordResetEmail,
-  signInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut as fbSignOut,
@@ -24,6 +23,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   where,
   writeBatch,
@@ -43,6 +43,8 @@ export interface Account {
 interface Store {
   mode: "firebase" | "demo";
   ready: boolean;
+  /** True once we know whether someone is signed in and their profile has loaded. */
+  authReady: boolean;
   account: Account | null;
   isAdmin: boolean;
   profile: Profile;
@@ -66,6 +68,8 @@ interface Store {
   google: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Claims a Ventiy name so no one else can use it, and saves it as this person's pseudonym. */
+  claimName: (name: string) => Promise<void>;
   idToken: () => Promise<string | null>;
 }
 
@@ -151,6 +155,7 @@ function useDemoStore(notify: (m: string) => void): Base {
     return {
       mode: "demo",
       ready: true,
+      authReady: true,
       account: { uid: me, isAnonymous: true, email: null },
       isAdmin: false,
       profile: s.profile,
@@ -204,6 +209,7 @@ function useDemoStore(notify: (m: string) => void): Base {
       google: async () => notify("Accounts are switched off in demo mode"),
       resetPassword: async () => notify("Accounts are switched off in demo mode"),
       signOut: async () => notify("Accounts are switched off in demo mode"),
+      claimName: async (name) => save({ ...cur(), profile: { ...cur().profile, pseudo: name.trim(), named: true } }),
       idToken: async () => null,
     };
   }, [s, save, notify]);
@@ -218,6 +224,8 @@ function useFirebaseStore(notify: (m: string) => void): Base {
   const [journal, setJournal] = useState<JournalEntry[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [ready, setReady] = useState(false);
+  const [authKnown, setAuthKnown] = useState(false);
+  const [profileReady, setProfileReady] = useState(false);
   const [rev, setRev] = useState(0); // bumps when a guest links an account (the User object mutates in place)
   const pRef = useRef(profile);
   pRef.current = profile;
@@ -226,11 +234,15 @@ function useFirebaseStore(notify: (m: string) => void): Base {
     () =>
       onAuthStateChanged(auth!, async (u) => {
         if (!u) {
-          // Everyone starts as an anonymous guest, so they can vent without an email.
-          signInAnonymously(auth!).catch(() => notify("Couldn't connect. Check your internet."));
+          // Ventiy needs a real account (email or Google). The community only ever sees the chosen name.
+          setUser(null);
+          setProfile(blankProfile());
+          setProfileReady(false);
+          setAuthKnown(true);
           return;
         }
         setUser(u);
+        setAuthKnown(true);
         const t = await u.getIdTokenResult().catch(() => null);
         setAdmin(t?.claims.admin === true);
       }),
@@ -253,8 +265,10 @@ function useFirebaseStore(notify: (m: string) => void): Base {
     if (!user) return;
     const uref = doc(db!, "users", user.uid);
     const offP = onSnapshot(uref, (snap) => {
-      if (snap.exists()) setProfile({ ...blankProfile(), ...(snap.data() as Profile) });
-      else if (!snap.metadata.fromCache) setDoc(uref, blankProfile());
+      if (snap.exists()) {
+        setProfile({ ...blankProfile(), ...(snap.data() as Profile) });
+        setProfileReady(true);
+      } else if (!snap.metadata.fromCache) setDoc(uref, { ...blankProfile(), named: false });
     });
     const offJ = onSnapshot(query(collection(db!, "users", user.uid, "journal"), orderBy("createdAt", "desc")), (snap) =>
       setJournal(snap.docs.map((d) => ({ ...(d.data() as Omit<JournalEntry, "id">), id: d.id }))),
@@ -293,6 +307,7 @@ function useFirebaseStore(notify: (m: string) => void): Base {
     return {
       mode: "firebase",
       ready,
+      authReady: authKnown && (!user || profileReady),
       account: user ? { uid: user.uid, isAnonymous: user.isAnonymous, email: user.email } : null,
       isAdmin,
       profile,
@@ -393,8 +408,23 @@ function useFirebaseStore(notify: (m: string) => void): Base {
       signOut: async () => {
         await fbSignOut(auth!);
       },
+      claimName: async (name) => {
+        if (!user) throw new Error("Sign in first.");
+        const key = name.trim().toLowerCase().replace(/\s+/g, "-");
+        const old = pRef.current.named ? pRef.current.pseudo.trim().toLowerCase().replace(/\s+/g, "-") : "";
+        await runTransaction(db!, async (tx) => {
+          const ref = doc(db!, "names", key);
+          const got = await tx.get(ref);
+          if (got.exists() && got.data().uid !== user.uid) throw new Error("That name is taken. Try another.");
+          if (old && old !== key) tx.delete(doc(db!, "names", old));
+          if (!got.exists()) tx.set(ref, { uid: user.uid });
+          tx.set(doc(db!, "users", user.uid), { pseudo: name.trim(), named: true, email: user.email || null }, { merge: true });
+        }).catch((e) => {
+          throw new Error((e as Error).message?.startsWith("That name") ? (e as Error).message : "Couldn't save your name. Please try again.");
+        });
+      },
       idToken: async () => (user ? user.getIdToken() : null),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isAdmin, profile, vents, journal, bookings, ready, notify, rev]);
+  }, [user, isAdmin, profile, vents, journal, bookings, ready, notify, rev, authKnown, profileReady]);
 }

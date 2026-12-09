@@ -38,6 +38,8 @@ export interface Profile {
   auras: Aura[];
   breaths: number;
   reacted: Record<string, string[]>;
+  /** True once the person has chosen their own Ventiy name after signing in. */
+  named?: boolean;
 }
 
 export interface JournalEntry {

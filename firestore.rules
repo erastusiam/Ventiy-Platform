@@ -44,8 +44,11 @@ service cloud.firestore {
       }
     }
 
+    // Profiles hold the chosen name and, for the moderation team only, the sign-in email.
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isOwner(uid)
+        && (!('pseudo' in request.resource.data) || (str(request.resource.data.pseudo, 24) && request.resource.data.pseudo.matches('^[A-Za-z][A-Za-z ]*[A-Za-z]$')));
       match /journal/{entryId} {
         allow read, write: if isOwner(uid);
       }
@@ -69,7 +72,7 @@ service cloud.firestore {
     }
 
     match /presence/{uid} {
-      allow read: if signedIn();
+      allow read: if true; // only a chosen name and a room, so visitors can see the community is alive
       allow create, update: if isOwner(uid) && request.resource.data.room in rooms()
         && str(request.resource.data.pseudo, 40) && request.resource.data.seen == request.time;
       allow delete: if isOwner(uid);
@@ -115,6 +118,15 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/chats/$(chatId)).data.open == true
           && msgOk(request.resource.data);
       }
+    }
+
+    // One person per Ventiy name. The id is the name in lower case with dashes for spaces.
+    match /names/{key} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid'])
+        && key.matches('^[a-z][a-z-]{1,22}[a-z]$');
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     match /reports/{id} {
