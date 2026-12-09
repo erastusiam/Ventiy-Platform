@@ -64,7 +64,9 @@ export interface ChatMeta { id: string; members: string[]; pseudos: Record<strin
 /** A voice call inside a one-to-one chat. Signalling for WebRTC goes through the database; audio goes peer to peer. */
 export interface Call { sid: string; from: string; status: "ringing" | "live" | "ended"; offer?: string; answer?: string; endedBy?: string; at: number }
 /** Someone sitting in a room's Circle (group voice). sess changes on every join, so connections restart cleanly. */
-export interface CircleMember { uid: string; pseudo: string; sess: string; muted: boolean; seen: number }
+/** What people can change about their seat: mute, a raised hand (the time it went up, 0 when down) and an avatar. */
+export interface CirclePatch { muted?: boolean; hand?: number; av?: string }
+export interface CircleMember { uid: string; pseudo: string; sess: string; muted: boolean; seen: number; hand?: number; av?: string }
 /** The WebRTC handshake between two people in a Circle. a is always the smaller uid and makes the offer. */
 export interface Pair { a: string; b: string; offer?: string; answer?: string }
 export const CIRCLE_MAX = 8;
@@ -112,8 +114,8 @@ export interface Live {
   sendIce(chatId: string, sid: string, me: Me, cand: string): Promise<void>;
   watchIce(chatId: string, sid: string, from: string, cb: (cand: string) => void): () => void;
   watchCircle(room: string, cb: (m: CircleMember[]) => void): () => void;
-  joinCircle(room: string, me: Me, sess: string): () => void;
-  setCircleMuted(room: string, me: Me, muted: boolean): Promise<void>;
+  joinCircle(room: string, me: Me, sess: string, av?: string): () => void;
+  setCircle(room: string, me: Me, patch: CirclePatch): Promise<void>;
   watchPair(room: string, pid: string, cb: (p: Pair | null) => void): () => void;
   offerPair(room: string, pid: string, a: string, b: string, offer: string): Promise<void>;
   answerPair(room: string, pid: string, answer: string): Promise<void>;
@@ -309,10 +311,10 @@ function firebaseLive(): Live {
         () => cb([]),
       );
     },
-    joinCircle(room, me, sess) {
+    joinCircle(room, me, sess, av) {
       const ref = doc(d, "rooms", room, "circle", me.uid);
-      const beat = (muted?: boolean) => setDoc(ref, { pseudo: me.pseudo, sess, seen: serverTimestamp(), ...(muted === undefined ? {} : { muted }) }, { merge: true }).catch(() => {});
-      beat(false);
+      const beat = (first?: boolean) => setDoc(ref, { pseudo: me.pseudo, sess, seen: serverTimestamp(), ...(first ? { muted: false, hand: 0, av: av || "" } : {}) }, { merge: true }).catch(() => {});
+      beat(true);
       const t = window.setInterval(() => beat(), 20_000);
       const bye = () => deleteDoc(ref).catch(() => {});
       window.addEventListener("pagehide", bye);
@@ -322,8 +324,8 @@ function firebaseLive(): Live {
         bye();
       };
     },
-    async setCircleMuted(room, me, muted) {
-      await updateDoc(doc(d, "rooms", room, "circle", me.uid), { muted, seen: serverTimestamp() }).catch(() => {});
+    async setCircle(room, me, patch) {
+      await updateDoc(doc(d, "rooms", room, "circle", me.uid), { ...patch, seen: serverTimestamp() }).catch(() => {});
     },
     watchPair(room, pid, cb) {
       return onSnapshot(doc(d, "rooms", room, "pairs", pid), (x) => cb(x.exists() ? (x.data() as Pair) : null), () => cb(null));
@@ -586,7 +588,7 @@ function demoLive(): Live {
       const t = window.setInterval(f, 10_000);
       return () => (subs.delete(h), window.clearInterval(t));
     },
-    joinCircle(room, me, sess) {
+    joinCircle(room, me, sess, av) {
       const put = (patch: Partial<CircleMember> | null) => {
         const all = read<Record<string, CircleMember>>("circle." + room, {});
         if (patch) all[me.uid] = Object.assign({ uid: me.uid, pseudo: me.pseudo, sess, muted: false }, all[me.uid], patch, { seen: Date.now() });
@@ -594,7 +596,7 @@ function demoLive(): Live {
         write("circle." + room, all);
         emit({ t: "circle", room });
       };
-      put({ sess, muted: false });
+      put({ sess, muted: false, hand: 0, av: av || "" });
       const t = window.setInterval(() => put({}), 20_000);
       const bye = () => put(null);
       window.addEventListener("pagehide", bye);
@@ -604,9 +606,9 @@ function demoLive(): Live {
         bye();
       };
     },
-    async setCircleMuted(room, me, muted) {
+    async setCircle(room, me, patch) {
       const all = read<Record<string, CircleMember>>("circle." + room, {});
-      if (all[me.uid]) all[me.uid] = { ...all[me.uid], muted, seen: Date.now() };
+      if (all[me.uid]) all[me.uid] = { ...all[me.uid], ...patch, seen: Date.now() };
       write("circle." + room, all);
       emit({ t: "circle", room });
     },

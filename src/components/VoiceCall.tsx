@@ -1,12 +1,9 @@
 /* Anonymous voice calls inside a one-to-one chat: audio only, peer to peer (WebRTC).
    The database only carries the handshake; the voices themselves never pass through Ventiy's servers. */
 import { useEffect, useRef, useState } from "react";
+import { getIce } from "../lib/ice";
 import { live, type Call, type Me } from "../lib/live";
 
-export const ICE: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
-// Optional relay (TURN) server for strict mobile networks. Set these in Vercel to enable it.
-const TURN = import.meta.env.VITE_TURN_URL as string | undefined;
-if (TURN) ICE.push({ urls: TURN.split(","), username: import.meta.env.VITE_TURN_USER as string, credential: import.meta.env.VITE_TURN_PASS as string });
 
 type Phase = "idle" | "calling" | "incoming" | "connecting" | "live" | "ended";
 const RING_MS = 45_000;
@@ -55,7 +52,7 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
 
   const makePc = async () => {
     mic.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
-    const p = new RTCPeerConnection({ iceServers: ICE });
+    const p = new RTCPeerConnection({ iceServers: await getIce() });
     pc.current = p;
     mic.current.getTracks().forEach((t) => p.addTrack(t, mic.current!));
     p.ontrack = (e) => {
