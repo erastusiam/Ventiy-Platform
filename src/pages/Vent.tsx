@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Band } from "../components/Band";
-import { EmotionPicker } from "../components/Emotions";
 import { VentCard } from "../components/VentCard";
 import { ventReflection } from "../lib/ai";
-import { CIRCLES, EMO } from "../lib/constants";
+import { CIRCLES, EC, EMO } from "../lib/constants";
+
+const SEAT = ["#f9a505", "#7b5ea7", "#4b5d79", "#e64424", "#d9822b", "#01878a", "#6b7f99", "#2fa36b", "#2d5b9a"];
 import { useStore } from "../lib/store";
 
 const total = (c: Record<string, number> | undefined) => Object.values(c || {}).reduce((a, b) => a + b, 0);
@@ -21,6 +22,7 @@ export default function VentPage() {
   const [body, setBody] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -48,6 +50,7 @@ export default function VentPage() {
       setTitle("");
       setBody("");
       setCircle("All");
+      setOpen(false);
       await s.addPoints(15, "vent shared");
       feedRef.current?.scrollIntoView({ behavior: "smooth" });
     }
@@ -59,7 +62,7 @@ export default function VentPage() {
         <h1>Pull up a seat. <span className="hl3">Say what's heavy.</span></h1>
         <p className="lead">Around this fire no one knows your name, only how you feel. Share in a moderated circle, send warmth to someone who gets it, and let the circle hold a little of what you carry.</p>
         <div className="acts">
-          <button className="btn hot" type="button" onClick={() => formRef.current?.scrollIntoView({ behavior: "smooth" })}>
+          <button className="btn hot" type="button" onClick={() => (setOpen(true), formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }))}>
             Share a vent anonymously
           </button>
         </div>
@@ -75,70 +78,97 @@ export default function VentPage() {
           </span>
         </div>
       </Band>
-      <main className="wrap">
-        <div className="grid2 feedgrid">
-          <div className="feedtools">
-            <div className="chips">
-              {["All", ...CIRCLES].map((c) => (
-                <button key={c} className="chip" type="button" aria-pressed={circle === c} onClick={() => setCircle(c)}>
-                  {c === "All" ? "All circles" : c}
-                </button>
-              ))}
-            </div>
-            <div className="filters">
-              <input type="search" placeholder="Search vents by words or pseudonym" aria-label="Search vents" value={q} onChange={(e) => setQ(e.target.value)} />
-              <select aria-label="Filter by emotion" value={emo} onChange={(e) => setEmo(e.target.value)}>
-                <option value="All">All emotions</option>
-                {EMO.map(([e]) => (
-                  <option key={e}>{e}</option>
-                ))}
-              </select>
-              <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}>
-                <option value="new">Most recent</option>
-                <option value="hug">Most supported</option>
-              </select>
-            </div>
-            <p className="small muted">
-              {list.length} {list.length === 1 ? "vent" : "vents"}
-              {circle !== "All" ? " in " + circle : ""}
-            </p>
-            <div className="list" ref={feedRef}>
-              {!s.ready ? <div className="card empty">Loading the circles…</div> : list.length ? list.map((v) => <VentCard key={v.id} v={v} />) : <div className="card empty">No vents here yet. Share the first one.</div>}
-            </div>
-          </div>
-          <form className="card" ref={formRef} onSubmit={post} style={{ position: "sticky", top: 130, display: "grid", gap: 12 }}>
-            <h2 style={{ fontSize: 24 }}>Share a vent</h2>
-            <p className="small muted">
-              Posting as <b>{s.profile.pseudo}</b>. <Link to="/sanctuary">Change</Link>
-            </p>
-            <label className="f">
-              Circle
-              <select value={vc} onChange={(e) => setVc(e.target.value)}>
-                {CIRCLES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <div>
-              <p style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>How does it feel?</p>
-              <EmotionPicker value={ve} onChange={setVe} />
-            </div>
-            <label className="f">
-              Title
-              <input maxLength={90} placeholder="Say it in a line" value={title} onChange={(e) => setTitle(e.target.value)} />
-            </label>
-            <label className="f">
-              What is on your mind?
-              <textarea maxLength={1200} placeholder="This is a judgment-free space." value={body} onChange={(e) => setBody(e.target.value)} />
-            </label>
-            <p className="small" style={{ color: "var(--orange)", fontWeight: 700 }} aria-live="polite">
-              {err}
-            </p>
-            <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Adding a reflection…" : "Post anonymously"}
+      <main className="wrap fs-main">
+        {/* the seats around the fire: one per circle */}
+        <nav className="fs-seats" aria-label="Circles">
+          {["All", ...CIRCLES].map((c, i) => {
+            const n = c === "All" ? s.vents.length : s.vents.filter((v) => v.c === c).length;
+            return (
+              <button key={c} type="button" className="fs-seat" aria-pressed={circle === c} onClick={() => setCircle(c)} style={{ ["--c" as string]: SEAT[i % SEAT.length], animationDelay: `${i * 60}ms` }}>
+                <i>{c === "All" ? "✦" : c.split(" ")[0][0]}</i>
+                <span>{c === "All" ? "Every circle" : c}</span>
+                <small>{n}</small>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* the composer: a glowing line you speak into, which opens up when you start */}
+        <form className={"fs-compose" + (open ? " open" : "")} ref={formRef} onSubmit={post} style={{ ["--c" as string]: EC[ve] }}>
+          {!open ? (
+            <button type="button" className="fs-speak" onClick={() => setOpen(true)}>
+              <span className="fs-flame" aria-hidden="true" />
+              <span>What's heavy tonight, {s.profile.pseudo}?</span>
+              <b>Speak into the fire</b>
             </button>
-            <p className="small muted">Ventiy adds a short AI reflection to your post. Posts that mention self-harm show crisis resources.</p>
-          </form>
+          ) : (
+            <>
+              <div className="fs-orbs" role="radiogroup" aria-label="How does it feel?">
+                {EMO.map(([e, c]) => (
+                  <button key={e} type="button" role="radio" aria-checked={ve === e} className="fs-orb" style={{ ["--c" as string]: c }} onClick={() => setVe(e)}>
+                    <i />
+                    <span>{e}</span>
+                  </button>
+                ))}
+              </div>
+              <input className="fs-title" maxLength={90} placeholder="Say it in a line…" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+              <textarea className="fs-body" maxLength={1200} placeholder="Let the rest of it out. No one here knows your name." aria-label="What is on your mind?" value={body} onChange={(e) => setBody(e.target.value)} />
+              <div className="fs-row">
+                <label className="fs-circle">
+                  into
+                  <select value={vc} onChange={(e) => setVc(e.target.value)} aria-label="Circle">
+                    {CIRCLES.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+                <span className="fs-as">
+                  as <b>{s.profile.pseudo}</b> · <Link to="/sanctuary">change</Link>
+                </span>
+                <button type="button" className="fs-cancel" onClick={() => setOpen(false)}>
+                  Not now
+                </button>
+                <button className="fs-post" type="submit" disabled={busy}>
+                  {busy ? "Listening…" : "Release it to the circle"}
+                </button>
+              </div>
+              <p className="fs-err" aria-live="polite">
+                {err}
+              </p>
+              <p className="fs-note">Ventiy adds a short, kind reflection to your post. Posts that mention self-harm show crisis resources.</p>
+            </>
+          )}
+        </form>
+
+        <div className="fs-tools">
+          <label className="fs-search">
+            <span aria-hidden="true">⌕</span>
+            <input type="search" placeholder="Search the circle" aria-label="Search vents" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <div className="fs-dots" role="group" aria-label="Filter by emotion">
+            <button type="button" aria-pressed={emo === "All"} onClick={() => setEmo("All")} className="fs-dot all" title="All emotions">
+              all
+            </button>
+            {EMO.map(([e, c]) => (
+              <button key={e} type="button" aria-pressed={emo === e} onClick={() => setEmo(emo === e ? "All" : e)} className="fs-dot" style={{ ["--c" as string]: c }} title={e} aria-label={e} />
+            ))}
+          </div>
+          <div className="fs-sort" role="group" aria-label="Sort">
+            <button type="button" aria-pressed={sort === "new"} onClick={() => setSort("new")}>
+              Newest
+            </button>
+            <button type="button" aria-pressed={sort === "hug"} onClick={() => setSort("hug")}>
+              Most held
+            </button>
+          </div>
+        </div>
+        <p className="fs-count">
+          {list.length} {list.length === 1 ? "voice" : "voices"} by the fire{circle !== "All" ? " in " + circle : ""}
+          {emo !== "All" ? ", feeling " + emo.toLowerCase() : ""}
+        </p>
+
+        <div className="fs-feed" ref={feedRef}>
+          {!s.ready ? <p className="fs-empty">Gathering the circle…</p> : list.length ? list.map((v, i) => <VentCard key={v.id} v={v} i={i} />) : <p className="fs-empty">It's quiet here. Be the first to speak.</p>}
         </div>
       </main>
     </section>

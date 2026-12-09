@@ -5,6 +5,8 @@ import { COHORTS, CUR, PROS } from "../lib/constants";
 import { useStore } from "../lib/store";
 import { ago, initials } from "../lib/util";
 
+const HUES: [string, string][] = [["#01878a", "#f9a505"], ["#7b5ea7", "#e64424"], ["#2d5b9a", "#4fd0cf"], ["#d9822b", "#f9a505"], ["#e64424", "#7b5ea7"]];
+
 export default function Heal() {
   const s = useStore();
   const [fmt, setFmt] = useState("all");
@@ -73,145 +75,149 @@ export default function Heal() {
           </span>
         </div>
       </Band>
-      <main className="wrap">
-        <div className="card" style={{ display: "grid", gap: 12 }}>
-          <div className="seg">
+      {/* a minute of breath, before anything else */}
+      <div className="cl-breathe">
+        <div className="cl-orb-wrap" aria-hidden="true">
+          <span className="cl-halo h1" style={{ transform: `scale(${scale.s * 1.35})`, transitionDuration: scale.ms + "ms" }} />
+          <span className="cl-halo h2" style={{ transform: `scale(${scale.s * 1.7})`, transitionDuration: scale.ms + "ms" }} />
+          <div className="cl-orb" style={{ transform: `scale(${scale.s})`, transitionDuration: scale.ms + "ms" }} />
+        </div>
+        <div className="cl-btext">
+          <p className="cl-k">Before you choose anything</p>
+          <h2 aria-live="polite">{phase === "Ready" ? "Take one minute with us." : phase}</h2>
+          <p>{breathTxt}</p>
+          <button className="cl-start" type="button" onClick={breathe} disabled={phase !== "Ready" && phase !== "Well done"}>
+            {phase === "Well done" ? "Breathe again" : "Start 4-7-8 breathing"}
+          </button>
+        </div>
+      </div>
+
+      <main className="wrap cl-main">
+        <div className="cl-bar">
+          <div className="cl-seg" role="group" aria-label="Format">
             {[
-              ["all", "All formats"],
-              ["group", "Group sessions"],
+              ["all", "Everything"],
+              ["group", "Small groups"],
               ["solo", "One-on-one"],
             ].map(([k, l]) => (
-              <button key={k} className="chip" type="button" aria-pressed={fmt === k} onClick={() => setFmt(k)}>
+              <button key={k} type="button" aria-pressed={fmt === k} onClick={() => setFmt(k)}>
                 {l}
               </button>
             ))}
           </div>
-          <div className="filters" style={{ gridTemplateColumns: "minmax(0,2fr) minmax(0,1fr)" }}>
-            <input type="search" placeholder="Search by topic, approach (CBT, mindfulness) or name" aria-label="Search therapy" value={q} onChange={(e) => setQ(e.target.value)} />
-            <div className="seg" aria-label="Currency">
-              {Object.keys(CUR).map((c) => (
-                <button key={c} className="chip" type="button" aria-pressed={cur === c} onClick={() => setCur(c)}>
-                  {c}
-                </button>
-              ))}
-            </div>
+          <label className="cl-search">
+            <span aria-hidden="true">⌕</span>
+            <input type="search" placeholder="Burnout, grief, CBT, Swahili…" aria-label="Search therapy" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <div className="cl-seg cur" role="group" aria-label="Currency">
+            {Object.keys(CUR).map((c) => (
+              <button key={c} type="button" aria-pressed={cur === c} onClick={() => setCur(c)}>
+                {c}
+              </button>
+            ))}
           </div>
-          <p className="small muted">Therapist onboarding is in progress, so listings other than Joy Mwende are placeholders. Converted prices are approximate.</p>
         </div>
+        <p className="cl-fine">Therapist onboarding is in progress, so listings other than Joy Mwende are placeholders. Converted prices are approximate.</p>
+
         {fmt !== "solo" && (
-          <div className="sec">
-            <h2>Group sessions</h2>
-            <p className="muted">Small groups of 8 to 12, led by a licensed professional. Save up to 80% compared with a solo session.</p>
-            <div className="cohorts" style={{ marginTop: 16 }}>
-              {COHORTS.filter(match).map((c) => {
+          <section className="cl-sec">
+            <header>
+              <h2>Small circles, led by professionals.</h2>
+              <p>8 to 12 people who get it, one licensed guide, and a fraction of the price of a solo session.</p>
+            </header>
+            <div className="cl-cohorts">
+              {COHORTS.filter(match).map((c, i) => {
                 const mine = requested(c.t);
                 const taken = c.taken + (mine ? 1 : 0);
+                const [day, time] = c.when.split(", ");
                 return (
-                  <div className="card co" key={c.t}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                      <span className="pill">{c.when}</span>
-                      <span className="pill" style={{ background: "color-mix(in srgb,var(--teal) 16%,var(--card))" }}>
-                        Save {Math.round((1 - c.kes / c.solo) * 100)}%
+                  <article className="cl-co" key={c.t} style={{ ["--h" as string]: HUES[i % HUES.length][0], ["--h2" as string]: HUES[i % HUES.length][1], animationDelay: `${i * 90}ms` }}>
+                    <div className="cl-light" aria-hidden="true">
+                      <i />
+                      <span className="cl-save">
+                        save
+                        <b>{Math.round((1 - c.kes / c.solo) * 100)}%</b>
                       </span>
                     </div>
-                    <h3>{c.t}</h3>
-                    <p className="fw">{c.fw}</p>
-                    <p className="muted small">{c.d}</p>
-                    <p className="small">
-                      <b>{c.who}</b> · {c.role} · {c.m} min
-                    </p>
-                    <div>
-                      <div className="cap">
-                        <span>
-                          {taken} of {c.cap} seats
-                        </span>
-                        <span style={{ color: "var(--orange)" }}>{c.cap - taken} left</span>
+                    <div className="cl-cobody">
+                      <p className="cl-when">
+                        {day} <span>{time}</span>
+                      </p>
+                      <h3>{c.t}</h3>
+                      <p className="cl-fw">{c.fw}</p>
+                      <p className="cl-d">{c.d}</p>
+                      <p className="cl-who">
+                        with <b>{c.who}</b> · {c.m} min
+                      </p>
+                      <div className="cl-seats" aria-label={`${c.cap - taken} of ${c.cap} seats left`}>
+                        {Array.from({ length: c.cap }, (_, k) => (
+                          <i key={k} className={k < taken ? "on" : ""} />
+                        ))}
+                        <span>{c.cap - taken} seats left</span>
                       </div>
-                      <div className="meter">
-                        <i style={{ width: (taken / c.cap) * 100 + "%" }} />
+                      <div className="cl-price">
+                        <div>
+                          <b>{money(c.kes)}</b>
+                          <s>{money(c.solo)} solo</s>
+                        </div>
+                        <button type="button" disabled={mine} onClick={() => setBook({ t: c.t, kes: c.kes, group: true })}>
+                          {mine ? "Requested ✓" : "Save my seat"}
+                        </button>
                       </div>
                     </div>
-                    <div className="price">
-                      <div>
-                        <s>Solo {money(c.solo)}</s>
-                        <br />
-                        <b>{money(c.kes)}</b> <span className="small muted">per person</span>
-                      </div>
-                      <button className="btn sm" type="button" disabled={mine} onClick={() => setBook({ t: c.t, kes: c.kes, group: true })}>
-                        {mine ? "Requested" : "Join group"}
-                      </button>
-                    </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
-          </div>
+          </section>
         )}
+
         {fmt !== "group" && (
-          <div className="sec">
-            <h2>One-on-one specialists</h2>
-            <p className="muted">Private 50 minute virtual sessions.</p>
-            <div className="cohorts" style={{ marginTop: 16 }}>
-              {PROS.filter(match).map((p) => {
+          <section className="cl-sec">
+            <header>
+              <h2>Or someone just for you.</h2>
+              <p>Private 50 minute virtual sessions with licensed, culturally aware specialists.</p>
+            </header>
+            <div className="cl-pros">
+              {PROS.filter(match).map((p, i) => {
                 const mine = requested(p.t);
                 return (
-                  <div className="card co" key={p.t}>
-                    <div className="mem">
-                      <div className="av" style={{ ["--c" as string]: p.t === "Joy Mwende" ? "#7b5ea7" : "#4b5d79" }}>
-                        {initials(p.t)}
-                      </div>
-                      <div>
-                        <h3>{p.t}</h3>
-                        <p className="fw">{p.fw}</p>
-                      </div>
-                    </div>
-                    <p className="small muted">{p.role}</p>
-                    <p className="muted small">{p.d}</p>
-                    <div className="price">
-                      <div>
-                        <span className="small muted">50 min session</span>
-                        <br />
-                        <b>{money(p.kes)}</b>
-                      </div>
-                      <button className="btn sm" type="button" disabled={mine} onClick={() => setBook({ t: p.t, kes: p.kes, group: false })}>
-                        {mine ? "Requested" : "Request a session"}
-                      </button>
-                    </div>
-                  </div>
+                  <article className="cl-pro" key={p.t} style={{ ["--h" as string]: HUES[(i + 2) % HUES.length][0], ["--h2" as string]: HUES[(i + 2) % HUES.length][1], animationDelay: `${i * 90}ms` }}>
+                    <div className="cl-face">{initials(p.t)}</div>
+                    <h3>{p.t}</h3>
+                    <p className="cl-fw">{p.fw}</p>
+                    <p className="cl-role">{p.role}</p>
+                    <p className="cl-d">{p.d}</p>
+                    <p className="cl-p1">{money(p.kes)}</p>
+                    <button type="button" disabled={mine} onClick={() => setBook({ t: p.t, kes: p.kes, group: false })}>
+                      {mine ? "Requested ✓" : "Request a session"}
+                    </button>
+                  </article>
                 );
               })}
             </div>
-          </div>
+          </section>
         )}
-        <div className="sec grid2">
-          <div className="card breath">
-            <h2>Breathe: 4-7-8</h2>
-            <div className="orb" style={{ transform: `scale(${scale.s})`, transitionDuration: scale.ms + "ms" }}>
-              {phase}
-            </div>
-            <p className="muted small">{breathTxt}</p>
-            <button className="btn" type="button" onClick={breathe} disabled={phase !== "Ready" && phase !== "Well done"}>
-              Start breathing
-            </button>
-          </div>
-          <div className="card" style={{ display: "grid", gap: 10 }}>
-            <h2>Your booking requests</h2>
-            <div className="list">
-              {s.bookings.length ? (
-                s.bookings.map((b) => (
-                  <div className="card" style={{ padding: 14 }} key={b.id}>
-                    <b>{b.title}</b>
-                    <p className="small muted">
-                      {b.when} · requested {ago(b.createdAt)} · {b.status === "requested" ? "awaiting confirmation" : b.status}
-                    </p>
-                  </div>
-                ))
-              ) : (
-                <p className="muted">No requests yet. Choose a group or specialist above.</p>
-              )}
-            </div>
-          </div>
-        </div>
+
+        <section className="cl-sec cl-reqs">
+          <header>
+            <h2>Your requests</h2>
+          </header>
+          {s.bookings.length ? (
+            <ol>
+              {s.bookings.map((b) => (
+                <li key={b.id}>
+                  <b>{b.title}</b>
+                  <span>
+                    {b.when} · requested {ago(b.createdAt)} · {b.status === "requested" ? "awaiting confirmation" : b.status}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="cl-none">No requests yet. When you save a seat or request a specialist, it appears here and the Ventiy team confirms it with you.</p>
+          )}
+        </section>
       </main>
       <Dialog open={!!book} onClose={() => setBook(null)} title={book?.group ? "Join this group" : "Request a session"} sub={book ? book.t + " · " + money(book.kes) : ""}>
         <form className="mb" onSubmit={submit}>

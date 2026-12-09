@@ -12,6 +12,7 @@ import Sanctuary from "./pages/Sanctuary";
 import VentPage from "./pages/Vent";
 import "./styles.css";
 import "./places.css";
+import "./redesign.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

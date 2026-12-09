@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { Band } from "../components/Band";
-import { Dot, EmotionPicker } from "../components/Emotions";
-import { EC, PALS } from "../lib/constants";
+import { EC, EMO, PALS } from "../lib/constants";
 import { useStore } from "../lib/store";
 import { today } from "../lib/util";
-
-const auraBg = (a: string, b: string) =>
-  `radial-gradient(circle at 25% 30%,${EC[a]} 0,transparent 60%),radial-gradient(circle at 80% 75%,${EC[b]} 0,transparent 62%),linear-gradient(135deg,#0b2243,${EC[b]})`;
 
 export default function Colours() {
   const s = useStore();
@@ -43,104 +39,108 @@ export default function Colours() {
           <span>{next ? <><b>{next.need - pts}</b> points to {next.n}</> : <b>Every palette unlocked</b>}</span>
         </div>
       </Band>
-      <main className="wrap">
-        <div className="grid2">
-          <div className="card" style={{ display: "grid", gap: 14 }}>
-            <h2 style={{ fontSize: 22 }}>Today's aura</h2>
-            <div className="aura" style={{ ["--aura" as string]: auraBg(a1, a2) }}>
-              <span className="t">Ventiy aura card</span>
-              <span className="d">{new Date().toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
-              <div>
-                <p className="q">“{intent.trim() || "Breathing through today"}”</p>
-                <p className="small" style={{ opacity: 0.9, marginTop: 6 }}>
-                  {a1} with {a2.toLowerCase()} underneath
-                </p>
-              </div>
-              <div className="b">
-                <span>
-                  <Dot c={EC[a1]} size={14} /> <Dot c={EC[a2]} size={14} />
-                </span>
-                <span>Vent · Release · Heal</span>
-              </div>
+      <main className="wrap sk-main">
+        {/* the aura studio: a living orb painted from two feelings */}
+        <div className="sk-studio">
+          <div className="sk-orbwrap">
+            <div className="sk-aura" style={{ ["--a" as string]: EC[a1], ["--b" as string]: EC[a2] }} aria-hidden="true">
+              <i />
+              <i />
+              <i />
             </div>
-            <button className="btn" type="button" onClick={save}>
-              {doneToday ? "Update today's aura" : "Save today's aura (+10 points)"}
-            </button>
-            <div>
-              <p className="small muted" style={{ marginBottom: 6 }}>
-                Your last check-ins
-              </p>
-              <div className="logs">
-                {s.profile.auras.length ? (
-                  s.profile.auras.slice(-14).map((l) => <i key={l.d} title={`${l.d}: ${l.a}, ${l.b}`} style={{ background: `linear-gradient(135deg,${EC[l.a] || "#999"},${EC[l.b] || "#999"})` }} />)
-                ) : (
-                  <span className="small muted">No check-ins yet. Save your first aura.</span>
-                )}
-              </div>
+            <div className="sk-in">
+              <span>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</span>
+              <p>“{intent.trim() || "Breathing through today"}”</p>
+              <small>
+                {a1}, with {a2.toLowerCase()} underneath
+              </small>
             </div>
           </div>
-          <div className="card" style={{ display: "grid", gap: 14 }}>
-            <h2 style={{ fontSize: 22 }}>Tune your emotional spectrum</h2>
-            <label className="f">
-              Daily intention
+          <div className="sk-tune">
+            <label className="sk-intent">
+              <span>Today I'm…</span>
               <input maxLength={70} value={intent} onChange={(e) => setIntent(e.target.value)} />
             </label>
-            <div>
-              <p style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>Main feeling</p>
-              <EmotionPicker value={a1} onChange={setA1} />
-            </div>
-            <div>
-              <p style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>Underneath it</p>
-              <EmotionPicker value={a2} onChange={setA2} />
-            </div>
+            <Orbs label="Mostly, I feel" value={a1} onChange={setA1} />
+            <Orbs label="And underneath, a little" value={a2} onChange={setA2} />
+            <button className="sk-save" type="button" onClick={save} style={{ ["--a" as string]: EC[a1], ["--b" as string]: EC[a2] }}>
+              {doneToday ? "Repaint today's aura" : "Paint it into my sky  ·  +10"}
+            </button>
           </div>
         </div>
-        <div className="sec card" style={{ display: "grid", gap: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
-            <div>
-              <h2>Palettes and themes</h2>
-              <p className="muted">Earn points by venting (+15), journaling (+25), checking in (+10), breathing (+10) and supporting others (+2).</p>
-            </div>
-            <span className="pill">
-              {unlocked} of {PALS.length} palettes unlocked
-            </span>
+
+        {/* every check-in becomes a strip of sky */}
+        <section className="sk-history">
+          <header>
+            <h2>Your sky so far</h2>
+            <p>Each strip is a day you checked in. Over weeks, you watch your own sunrise form.</p>
+          </header>
+          <div className="sk-strips">
+            {s.profile.auras.length
+              ? s.profile.auras.slice(-30).map((l, i) => (
+                  <i key={l.d} title={`${l.d}: ${l.a}, ${l.b}${l.t ? " · " + l.t : ""}`} style={{ background: `linear-gradient(180deg,${EC[l.b] || "#2d5b9a"},${EC[l.a] || "#f9a505"})`, animationDelay: `${i * 40}ms` }} />
+                ))
+              : Array.from({ length: 14 }, (_, i) => <i key={i} className="ghost" style={{ animationDelay: `${i * 40}ms` }} />)}
           </div>
-          <div className="pals">
-            {PALS.map((p) => {
+          {!s.profile.auras.length && <p className="sk-hint">Your first strip appears when you paint today's aura.</p>}
+        </section>
+
+        {/* palettes are skies you unlock */}
+        <section className="sk-pals">
+          <header>
+            <h2>Skies to unlock</h2>
+            <p>
+              <b>{pts}</b> colour points · {unlocked} of {PALS.length} skies open. Earn points by venting (+15), journaling (+25), checking in (+10), breathing (+10) and supporting others (+2).
+            </p>
+          </header>
+          <div className="sk-cards">
+            {PALS.map((p, i) => {
               const lock = pts < p.need;
               const on = s.profile.theme === p.k;
+              const pct = Math.min(100, (pts / p.need) * 100);
               return (
-                <div key={p.k} className={"card pal" + (lock ? " lock" : "") + (on ? " on" : "")}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <b>{p.n}</b>
-                    <span className="pill">{lock ? "Locked" : on ? "Active" : "Unlocked"}</span>
-                  </div>
-                  <p className="small muted">{p.d}</p>
-                  <div className="strip">
-                    {p.c.map((c) => (
-                      <i key={c} style={{ background: c }} />
-                    ))}
-                  </div>
-                  {lock ? (
-                    <>
-                      <div className="meter">
-                        <i style={{ width: Math.min(100, (pts / p.need) * 100) + "%" }} />
-                      </div>
-                      <p className="small muted">
-                        {pts} of {p.need} points
-                      </p>
-                    </>
-                  ) : (
-                    <button className={"btn sm" + (on ? "" : " quiet")} type="button" onClick={() => s.updateProfile({ theme: p.k }).then(() => s.notify("Theme applied"))}>
-                      {on ? "Current theme" : "Apply theme"}
-                    </button>
+                <button
+                  key={p.k}
+                  type="button"
+                  className={"sk-card" + (lock ? " lock" : "") + (on ? " on" : "")}
+                  disabled={lock}
+                  onClick={() => s.updateProfile({ theme: p.k }).then(() => s.notify(p.n + " applied"))}
+                  style={{ background: `linear-gradient(180deg, ${p.c[4]} 0%, ${p.c[1]} 38%, ${p.c[2]} 62%, ${p.c[3]} 100%)`, animationDelay: `${i * 80}ms` }}
+                >
+                  <svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M0 40 C40 20 70 36 100 28 S160 14 200 30 V60 H0Z" fill={p.c[0]} opacity=".85" />
+                    <path d="M0 50 C50 38 90 54 140 44 S190 40 200 46 V60 H0Z" fill="rgba(0,0,0,.35)" />
+                  </svg>
+                  <span className="sk-state">{on ? "Your sky now" : lock ? `${p.need - pts} points to go` : "Tap to apply"}</span>
+                  <b>{p.n}</b>
+                  <small>{p.d}</small>
+                  {lock && (
+                    <span className="sk-lock" style={{ ["--p" as string]: `${pct}%` }} aria-label={`${Math.round(pct)}% of the way`}>
+                      <i>🔒</i>
+                    </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
-        </div>
+        </section>
       </main>
     </section>
+  );
+}
+
+function Orbs({ label, value, onChange }: { label: string; value: string; onChange: (e: string) => void }) {
+  return (
+    <div className="sk-orbs" role="radiogroup" aria-label={label}>
+      <span>{label}</span>
+      <div>
+        {EMO.map(([e, c]) => (
+          <button key={e} type="button" role="radio" aria-checked={value === e} onClick={() => onChange(e)} style={{ ["--c" as string]: c }} title={e}>
+            <i />
+            <small>{e}</small>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

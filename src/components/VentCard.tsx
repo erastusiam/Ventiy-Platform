@@ -3,9 +3,10 @@ import { EC, REACTS } from "../lib/constants";
 import { useStore } from "../lib/store";
 import type { Reply, Vent } from "../lib/types";
 import { ago } from "../lib/util";
-import { Dot } from "./Emotions";
 
-export function VentCard({ v }: { v: Vent }) {
+const GLYPH: Record<string, string> = { hug: "♡", alone: "◎", heal: "✦", listen: "◉" };
+
+export function VentCard({ v, i = 0 }: { v: Vent; i?: number }) {
   const s = useStore();
   const [open, setOpen] = useState(false);
   const [replies, setReplies] = useState<Reply[]>([]);
@@ -30,71 +31,71 @@ export function VentCard({ v }: { v: Vent }) {
     s.notify("+2 colour points · support sent");
   };
 
+  const total = Object.values(v.counts || {}).reduce((a, b) => a + b, 0);
   return (
-    <article className="card vent" style={{ ["--c" as string]: col }}>
-      <div className="vhead">
-        <div className="av" style={{ ["--c" as string]: col }}>
-          {(v.pseudo || "?")[0]}
-        </div>
-        <div className="who">
-          <b>{v.pseudo}</b>
-          <span className="small muted">
-            {v.c} · {ago(v.createdAt)}
-          </span>
-        </div>
-        {v.sample && <span className="sample">Example</span>}
-        <span className="pill">
-          <Dot c={col} />
-          {v.e}
+    <article className="note" style={{ ["--c" as string]: col, ["--r" as string]: `${i % 2 ? 0.7 : -0.7}deg`, ["--warm" as string]: Math.min(1, total / 40).toFixed(2), animationDelay: `${Math.min(i, 8) * 70}ms` }}>
+      <header className="note-feel">
+        <i className="note-spark" aria-hidden="true" />
+        <b>{v.e}</b>
+        <span>
+          {v.c} · {ago(v.createdAt)}
         </span>
-      </div>
+        {v.sample && <em>example</em>}
+      </header>
       <h3>{v.t}</h3>
-      <p>{v.b}</p>
+      <p className="note-body">{v.b}</p>
       {v.i && (
-        <div className="ins">
-          <b>Ventiy reflection</b>
+        <blockquote className="note-ref">
+          <span>✦ Ventiy noticed</span>
           {v.i}
-        </div>
+        </blockquote>
       )}
       {v.crisis && (
         <div className="help">
           <b>You matter.</b> If you're thinking about harming yourself, please reach out now: Kenya Red Cross 1199, Befrienders Kenya +254 722 178 177, or 999.
         </div>
       )}
-      <div className="reacts">
-        {REACTS.map(([k, label]) => (
-          <button key={k} className="react" type="button" aria-pressed={mine.includes(k)} onClick={() => react(k)} disabled={v.sample && s.mode === "firebase"}>
-            {label} <small>{(v.counts?.[k] || 0) + (v.sample && s.mode === "demo" && mine.includes(k) ? 1 : 0)}</small>
-          </button>
-        ))}
-        {!v.sample && (
-          <button className="react" type="button" style={{ marginLeft: "auto" }} onClick={() => setOpen(!open)}>
-            {v.replyCount || 0} {v.replyCount === 1 ? "voice" : "voices"}
-          </button>
-        )}
-        {(isMine || (s.isAdmin && !v.sample)) && (
-          <button className="react" type="button" onClick={() => s.deleteVent(v.id)}>
-            {isMine ? "Delete" : "Remove (moderator)"}
-          </button>
-        )}
+      <div className="note-foot">
+        <span className="note-who">
+          <i style={{ ["--c" as string]: col }}>{(v.pseudo || "?")[0]}</i>
+          {v.pseudo}
+        </span>
+        <div className="note-reacts">
+          {REACTS.map(([k, label]) => (
+            <button key={k} className="nr" type="button" aria-pressed={mine.includes(k)} onClick={() => react(k)} disabled={v.sample && s.mode === "firebase"} title={label}>
+              <span aria-hidden="true">{GLYPH[k]}</span>
+              {label}
+              <small>{(v.counts?.[k] || 0) + (v.sample && s.mode === "demo" && mine.includes(k) ? 1 : 0)}</small>
+            </button>
+          ))}
+          {!v.sample && (
+            <button className="nr" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
+              <span aria-hidden="true">❝</span>
+              {v.replyCount || 0} {v.replyCount === 1 ? "voice" : "voices"}
+            </button>
+          )}
+          {(isMine || (s.isAdmin && !v.sample)) && (
+            <button className="nr quiet" type="button" onClick={() => s.deleteVent(v.id)}>
+              {isMine ? "Delete" : "Remove (moderator)"}
+            </button>
+          )}
+        </div>
       </div>
       {open && (
-        <div className="replies">
+        <div className="note-replies">
           {replies.length ? (
             replies.map((r) => (
-              <div className="reply" key={r.id}>
-                <b>{r.pseudo}</b> <span className="small muted">{ago(r.createdAt)}</span>
+              <div className="note-reply" key={r.id}>
+                <b>{r.pseudo}</b> <span>{ago(r.createdAt)}</span>
                 <p>{r.text}</p>
               </div>
             ))
           ) : (
-            <p className="small muted">No replies yet. Be the first to offer support.</p>
+            <p className="note-quiet">No replies yet. Be the first to offer warmth.</p>
           )}
-          <form className="rform" onSubmit={send}>
+          <form className="note-rform" onSubmit={send}>
             <input maxLength={400} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Reply with kindness, as " + s.profile.pseudo} aria-label="Reply" />
-            <button className="btn sm" type="submit">
-              Send
-            </button>
+            <button type="submit">Send</button>
           </form>
         </div>
       )}
