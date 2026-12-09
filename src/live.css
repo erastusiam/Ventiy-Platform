@@ -299,3 +299,17 @@
 .lv-more{text-align:center;margin-top:30px!important}
 .lv-lanterns li.full .lv-glass{filter:saturate(.6)}
 .lv-full h1{max-width:18ch}
+
+/* Circle mode: chat, voice or both */
+.lv-mode{display:inline-block;margin-top:4px;font-size:.72rem;font-weight:700;letter-spacing:.02em;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.75);color:#0b2243}
+.lv-mode.m-voice{background:#ffe3d6;color:#a83416}
+.lv-mode.m-chat{background:#dff3f2;color:#015e60}
+.lv-modenote{padding:16px 18px;border-radius:18px;background:rgba(255,255,255,.8);color:#0b2243;line-height:1.5}
+[data-theme=dark] .lv-modenote{background:rgba(255,255,255,.08);color:inherit}
+.sc-mode{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sc-mode legend{font-weight:600;margin-bottom:6px}
+.sc-mode label{position:relative;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:16px;border:2px solid rgba(11,34,67,.12);cursor:pointer;transition:border-color .2s,background .2s}
+.sc-mode label.on{border-color:var(--c,#01878a);background:color-mix(in srgb,var(--c,#01878a) 10%,transparent)}
+.sc-mode input{position:absolute;opacity:0;pointer-events:none}
+.sc-mode b{font-size:.9rem}.sc-mode small{font-size:.75rem;opacity:.75;line-height:1.35}
+@media (max-width:560px){.sc-mode{grid-template-columns:1fr}}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Circle } from "../../components/Circle";
 import { hue, LiveTalk, useMe } from "../../components/LiveTalk";
-import { allCircles, closeCircle, countVisit, useCircles } from "../../lib/circles";
+import { allCircles, closeCircle, MODE_TAG, countVisit, useCircles } from "../../lib/circles";
 import { useStore } from "../../lib/store";
 import { live, ROOMS, type Msg, type Person } from "../../lib/live";
 
@@ -10,7 +10,7 @@ export default function Room() {
   const { id = "" } = useParams();
   const { circles, loaded } = useCircles();
   const legacy = ROOMS.find((r) => r.id === id);
-  const room = allCircles(circles).find((c) => c.id === id) || (legacy ? { ...legacy, by: "", byPseudo: "Ventiy", at: 0, max: 30, starter: true } : undefined);
+  const room = allCircles(circles).find((c) => c.id === id) || (legacy ? { ...legacy, by: "", byPseudo: "Ventiy", at: 0, max: 30, mode: "both" as const, starter: true } : undefined);
   const roomId = room?.id;
   const me = useMe();
   const s = useStore();
@@ -114,13 +114,16 @@ export default function Room() {
           <h1>{room.name}</h1>
           <p className="lead">{room.blurb}</p>
           <p className="lv-cap">
-            <b>{here.length}</b> of {room.max} here
+            <b>{here.length}</b> of {room.max} here · {MODE_TAG[room.mode]}
           </p>
         </div>
       </div>
       <main className="wrap lv-roomgrid">
         <div className="lv-roommain">
-          <Circle room={room.id} roomName={room.name} me={me} />
+          {room.mode !== "chat" && <Circle room={room.id} roomName={room.name} me={me} />}
+          {room.mode === "voice" ? (
+            <p className="lv-modenote">This is a voice-only circle. Join the Circle above to talk. If voice won't connect on your network, try Wi-Fi, or find a chat circle.</p>
+          ) : (
           <LiveTalk
             me={me}
             msgs={msgs}
@@ -130,6 +133,7 @@ export default function Room() {
             placeholder={`Say something to the ${room.name.toLowerCase()} room…`}
             empty="It's quiet in here. Say hello, someone may be reading."
           />
+          )}
         </div>
         <aside className="lv-side">
           <h3>
