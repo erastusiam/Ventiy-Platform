@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
-import { PHOTOS, sized, srcSet } from "../lib/media";
+import { CLIPS } from "../lib/media";
+import { Clip } from "./Clip";
 
 /* Every page is a place on the journey from a heavy night to a lighter morning.
    Band draws that place behind the page title. */
@@ -121,10 +122,9 @@ function Notebook() {
 }
 
 function Clearing() {
-  const p = PHOTOS.therapy;
   return (
     <div className="art-clearing" aria-hidden="true">
-      <img src={sized(p.src, 1600)} srcSet={srcSet(p.src)} sizes="100vw" alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+      <Clip c={CLIPS.group} sizes="100vw" />
       <div className="pl-rays" />
     </div>
   );

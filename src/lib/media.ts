@@ -25,3 +25,17 @@ export const HERO_VIDEO = {
 /** Unsplash images resize on the fly; ask for the width we need. */
 export const sized = (src: string, w: number) => (src.includes("images.unsplash.com") ? `${src}?auto=format&fit=crop&w=${w}&q=70` : src);
 export const srcSet = (src: string, widths = [480, 800, 1200, 1800]) => widths.map((w) => `${sized(src, w)} ${w}w`).join(", ");
+
+// Short looping clips that replace the still photos. Each has a photo as its poster and fallback.
+export interface Clip { src: string[]; poster: Photo; by: string; link: string }
+const pv = (id: number, file: string) => `https://videos.pexels.com/video-files/${id}/${file}`;
+
+export const CLIPS = {
+  night: { src: [pv(7986756, "uhd_25fps.mp4"), pv(7986756, "7986756-uhd_2560_1440_25fps.mp4"), pv(7924639, "7924639-uhd_2560_1440_25fps.mp4")], poster: PHOTOS.night, by: "SHVETS production", link: "https://www.pexels.com/video/woman-using-her-smartphone-before-sleeping-7986756/" },
+  journal: { src: [pv(7935040, "7935040-uhd_2732_1440_24fps.mp4")], poster: PHOTOS.journal, by: "ArtHouse Studio", link: "https://www.pexels.com/video/women-writing-on-a-notebook-while-sitting-on-a-carpeted-floor-7935040/" },
+  friends: { src: [pv(8644128, "8644128-uhd_2560_1440_24fps.mp4")], poster: PHOTOS.friends, by: "Edmond Dantès", link: "https://www.pexels.com/video/friends-hugging-each-other-8644128/" },
+  therapy: { src: [pv(7200768, "7200768-uhd_2560_1440_25fps.mp4")], poster: PHOTOS.therapy, by: "SHVETS production", link: "https://www.pexels.com/video/a-woman-undergoing-counseling-7200768/" },
+  group: { src: [pv(7199216, "7199216-uhd_2560_1440_25fps.mp4")], poster: PHOTOS.therapy, by: "SHVETS production", link: "https://www.pexels.com/video/woman-sharing-on-a-group-counseling-session-7199216/" },
+  nairobi: { src: [pv(29069375, "12564026_1920_1080_60fps.mp4")], poster: PHOTOS.nairobi, by: "Ken Mwaura", link: "https://www.pexels.com/video/stunning-nairobi-cityscape-aerial-view-at-sunset-29069375/" },
+  sunrise: { src: [pv(36441545, "15452953_1920_1080_60fps.mp4")], poster: PHOTOS.sunrise, by: "Daniel Richardson", link: "https://www.pexels.com/video/serene-african-savanna-sunrise-reflection-36441545/" },
+} satisfies Record<string, Clip>;
