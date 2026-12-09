@@ -8,6 +8,7 @@ import Heal from "./pages/Heal";
 import Home from "./pages/Home";
 import Insights from "./pages/Insights";
 import Journal from "./pages/Journal";
+import { Privacy, Terms } from "./pages/Legal";
 import LiveChat from "./pages/live/Chat";
 import Lobby from "./pages/live/Lobby";
 import LiveRoom from "./pages/live/Room";
@@ -34,6 +35,8 @@ createRoot(document.getElementById("root")!).render(
             <Route path="heal" element={<Heal />} />
             <Route path="journal" element={<Journal />} />
             <Route path="sanctuary" element={<Sanctuary />} />
+            <Route path="privacy" element={<Privacy />} />
+            <Route path="terms" element={<Terms />} />
             <Route path="*" element={<Home />} />
           </Route>
         </Routes>

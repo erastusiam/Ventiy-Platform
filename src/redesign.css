@@ -350,3 +350,10 @@
 .fs-new i{background:transparent;border:2px dashed #f9a505;color:#f9a505;box-shadow:none}
 .fs-new span{color:#f9a505;opacity:1}
 @media(max-width:860px){.fs-seat.hot{width:86px}.fs-seat.hot i{width:62px;height:62px}}
+
+/* privacy and terms */
+.legal-main{max-width:760px;padding-top:40px;padding-bottom:90px;line-height:1.7}
+.legal-main h2{font:600 26px/1.2 Fraunces,Georgia,serif;margin:42px 0 10px}
+.legal-main ul{padding-left:20px;display:grid;gap:10px}
+.legal-main a{color:#f9a505}
+.legal-also{margin-top:40px;opacity:.8}

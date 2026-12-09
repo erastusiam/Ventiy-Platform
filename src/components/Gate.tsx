@@ -7,7 +7,7 @@ import { useStore } from "../lib/store";
 import { AuthCard } from "./AuthCard";
 import { Band } from "./Band";
 
-const OPEN = ["/"]; // pages anyone can see without signing in
+const OPEN = ["/", "/privacy", "/terms"]; // pages anyone can see without signing in
 
 export function Gate({ children }: { children: ReactNode }) {
   const s = useStore();

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useStore } from "../lib/store";
 
 export function AuthCard() {
@@ -55,6 +56,9 @@ export function AuthCard() {
       <button className="btn" type="submit" disabled={busy}>
         {tab === "up" ? "Create my account" : "Sign in"}
       </button>
+      <p className="small" style={{ opacity: 0.75, margin: 0 }}>
+        By continuing you agree to our <Link to="/terms">terms</Link> and <Link to="/privacy">privacy policy</Link>.
+      </p>
       {tab === "in" && (
         <button className="btn quiet sm" type="button" disabled={busy || !email.includes("@")} onClick={() => run(() => s.resetPassword(email), "Password reset email sent")}>
           Forgot password?
