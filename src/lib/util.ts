@@ -15,4 +15,5 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 
 export const initials = (s: string) => s.split(" ").map((w) => w[0]).join("").slice(0, 2);
 
-export const CRISIS = /(kill myself|suicid|end my life|self[- ]?harm|want to die|hurt myself|no reason to live)/i;
+export const CRISIS =
+  /(kill myself|killing myself|suicid|end my life|end it all|self[- ]?harm|want to die|wanna die|wish i was dead|wish i were dead|better off dead|hurt myself|cut myself|cutting myself|no reason to live|can'?t go on|cannot go on|overdose|take my (own )?life|not want to live|don'?t want to live|jiua|kujiua|nataka kufa)/i;

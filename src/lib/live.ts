@@ -48,13 +48,20 @@ export interface Me { uid: string; pseudo: string }
 export interface Msg { id: string; uid: string; pseudo: string; text: string; at: number; sample?: boolean }
 export interface Person { uid: string; pseudo: string; room: string }
 /** Someone waiting in Link up, shown on the "open to chat" board. */
-export interface Ticket { uid: string; pseudo: string; topic: string; want: Want; at: number }
+/** How two people want to connect: typing, or talking out loud. */
+export type Via = "text" | "voice";
+export interface Ticket { uid: string; pseudo: string; topic: string; want: Want; via?: Via; at: number }
 /** What I should be when I connect to someone: a venter needs a listener, and so on. */
 export const answer = (w: Want): Want => (w === "vent" ? "listen" : w === "listen" ? "vent" : "talk");
-export const goodFor = (mine: Want, myTopic: string, t: Ticket) => fits(mine, t.want) && fits(t.want, mine) && topicFits(myTopic, t.topic);
+export const goodFor = (mine: Want, myTopic: string, t: Ticket, via: Via = "text") =>
+  fits(mine, t.want) && fits(t.want, mine) && topicFits(myTopic, t.topic) && (t.via || "text") === via;
 const TICKET_FRESH = 3 * 60_000; // a waiting ticket refreshes every minute; older ones are from closed tabs
 
-export interface ChatMeta { id: string; members: string[]; pseudos: Record<string, string>; topic: string; open: boolean; endedBy?: string }
+export interface ChatMeta { id: string; members: string[]; pseudos: Record<string, string>; topic: string; open: boolean; endedBy?: string; via?: Via }
+
+/** A voice call inside a one-to-one chat. Signalling for WebRTC goes through the database; audio goes peer to peer. */
+export interface Call { sid: string; from: string; status: "ringing" | "live" | "ended"; offer?: string; answer?: string; endedBy?: string; at: number }
+export const CARE = "\u2063ventiy-care"; // a message that renders as a Ventiy care card
 
 export const MAX_MSG = 500;
 const FRESH = 90_000; // presence counts if seen in the last 90 seconds
@@ -85,11 +92,17 @@ export interface Live {
   connectTo(me: Me, t: Ticket): Promise<string>;
   watchRoom(room: string, cb: (m: Msg[]) => void): () => void;
   sendRoom(room: string, me: Me, text: string): Promise<void>;
-  findMatch(me: Me, topic: string, want: Want, onMatch: (chatId: string) => void): () => void;
+  findMatch(me: Me, topic: string, want: Want, onMatch: (chatId: string) => void, via?: Via): () => void;
   watchChat(id: string, cb: (meta: ChatMeta | null, m: Msg[]) => void): () => void;
   sendChat(id: string, me: Me, text: string): Promise<void>;
   endChat(id: string, me: Me): Promise<void>;
   report(where: string, msg: Msg, me: Me, reason: string): Promise<void>;
+  watchCall(chatId: string, cb: (c: Call | null) => void): () => void;
+  ring(chatId: string, me: Me, offer: string): Promise<string>;
+  answer(chatId: string, sid: string, answer: string): Promise<void>;
+  hangUp(chatId: string, sid: string, me: Me): Promise<void>;
+  sendIce(chatId: string, sid: string, me: Me, cand: string): Promise<void>;
+  watchIce(chatId: string, sid: string, from: string, cb: (cand: string) => void): () => void;
 }
 
 /* ---------------- Firebase: real time for everyone ---------------- */
@@ -101,7 +114,7 @@ function firebaseLive(): Live {
     if (fbMe) setDoc(doc(d, "presence", fbMe.uid), { room: fbRoom, pseudo: fbMe.pseudo, seen: serverTimestamp() }).catch(() => {});
   };
   /** Opens a chat with someone waiting, flipping both tickets in one transaction. Null if they were taken. */
-  const pair = async (me: Me, uid: string, pseudo: string, topic: string): Promise<string | null> => {
+  const pair = async (me: Me, uid: string, pseudo: string, topic: string, via: Via = "text"): Promise<string | null> => {
     const chatRef = doc(collection(d, "chats"));
     const mine = doc(d, "queue", me.uid);
     try {
@@ -109,7 +122,7 @@ function firebaseLive(): Live {
         const theirs = doc(d, "queue", uid);
         const [a, b] = [await tx.get(mine), await tx.get(theirs)];
         if (a.data()?.status !== "waiting" || b.data()?.status !== "waiting") throw new Error("taken");
-        tx.set(chatRef, { members: [me.uid, uid], pseudos: { [me.uid]: me.pseudo, [uid]: pseudo }, topic, open: true, at: serverTimestamp() });
+        tx.set(chatRef, { members: [me.uid, uid], pseudos: { [me.uid]: me.pseudo, [uid]: pseudo }, topic, via, open: true, at: serverTimestamp() });
         tx.update(theirs, { status: "matched", chatId: chatRef.id });
         tx.update(mine, { status: "matched", chatId: chatRef.id });
       });
@@ -161,8 +174,8 @@ function firebaseLive(): Live {
     },
     async connectTo(me, t) {
       const mine = doc(d, "queue", me.uid);
-      await setDoc(mine, { uid: me.uid, pseudo: me.pseudo, topic: t.topic, want: answer(t.want), status: "waiting", at: serverTimestamp() });
-      const id = await pair(me, t.uid, t.pseudo, t.topic);
+      await setDoc(mine, { uid: me.uid, pseudo: me.pseudo, topic: t.topic, want: answer(t.want), via: t.via || "text", status: "waiting", at: serverTimestamp() });
+      const id = await pair(me, t.uid, t.pseudo, t.topic, t.via || "text");
       if (!id) {
         deleteDoc(mine).catch(() => {});
         throw new Error("taken");
@@ -183,7 +196,7 @@ function firebaseLive(): Live {
     async sendRoom(room, me, text) {
       await addDoc(collection(d, "rooms", room, "messages"), { uid: me.uid, pseudo: me.pseudo, text: clean(text), at: serverTimestamp() });
     },
-    findMatch(me, topic, want, onMatch) {
+    findMatch(me, topic, want, onMatch, via = "text") {
       const mine = doc(d, "queue", me.uid);
       let done = false;
       const finish = (id: string) => {
@@ -191,7 +204,7 @@ function firebaseLive(): Live {
         done = true;
         onMatch(id);
       };
-      setDoc(mine, { uid: me.uid, pseudo: me.pseudo, topic, want, status: "waiting", at: serverTimestamp() });
+      setDoc(mine, { uid: me.uid, pseudo: me.pseudo, topic, want, via, status: "waiting", at: serverTimestamp() });
       // Someone else may match us: watch our own ticket.
       const unsub = onSnapshot(mine, (s) => {
         const v = s.data();
@@ -203,11 +216,11 @@ function firebaseLive(): Live {
         const snap = await getDocs(query(collection(d, "queue"), where("status", "==", "waiting"), limit(40)));
         const block = blocked();
         const cands = snap.docs
-          .map((x) => x.data() as { uid: string; pseudo: string; topic: string; want: Want; at?: Timestamp })
-          .filter((c) => c.uid !== me.uid && !block.includes(c.uid) && fits(want, c.want) && fits(c.want, want) && topicFits(topic, c.topic))
+          .map((x) => x.data() as { uid: string; pseudo: string; topic: string; want: Want; via?: Via; at?: Timestamp })
+          .filter((c) => c.uid !== me.uid && !block.includes(c.uid) && fits(want, c.want) && fits(c.want, want) && topicFits(topic, c.topic) && (c.via || "text") === via)
           .filter((c) => Date.now() - ms(c.at) < 10 * 60_000);
         for (const c of cands) {
-          const id = await pair(me, c.uid, c.pseudo, topic === "Anything" ? c.topic : topic);
+          const id = await pair(me, c.uid, c.pseudo, topic === "Anything" ? c.topic : topic, via);
           if (id) return finish(id);
         }
       };
@@ -229,7 +242,7 @@ function firebaseLive(): Live {
       let msgs: Msg[] = [];
       const u1 = onSnapshot(doc(d, "chats", id), (s) => {
         const v = s.data();
-        meta = v ? { id, members: v.members, pseudos: v.pseudos, topic: v.topic, open: v.open, endedBy: v.endedBy } : null;
+        meta = v ? { id, members: v.members, pseudos: v.pseudos, topic: v.topic, open: v.open, endedBy: v.endedBy, via: v.via } : null;
         cb(meta, msgs);
       }, () => cb(null, []));
       const u2 = onSnapshot(query(collection(d, "chats", id, "messages"), orderBy("at", "asc"), limit(300)), (snap) => {
@@ -244,6 +257,34 @@ function firebaseLive(): Live {
     async endChat(id, me) {
       await updateDoc(doc(d, "chats", id), { open: false, endedBy: me.uid });
       deleteDoc(doc(d, "queue", me.uid)).catch(() => {});
+    },
+    watchCall(chatId, cb) {
+      const q = query(collection(d, "chats", chatId, "calls"), orderBy("at", "desc"), limit(1));
+      return onSnapshot(
+        q,
+        (snap) => {
+          const x = snap.docs[0];
+          cb(x ? ({ ...(x.data() as Omit<Call, "sid" | "at">), sid: x.id, at: ms(x.data().at) } as Call) : null);
+        },
+        () => cb(null),
+      );
+    },
+    async ring(chatId, me, offer) {
+      const ref = await addDoc(collection(d, "chats", chatId, "calls"), { from: me.uid, status: "ringing", offer, at: serverTimestamp() });
+      return ref.id;
+    },
+    async answer(chatId, sid, ans) {
+      await updateDoc(doc(d, "chats", chatId, "calls", sid), { answer: ans, status: "live" });
+    },
+    async hangUp(chatId, sid, me) {
+      await updateDoc(doc(d, "chats", chatId, "calls", sid), { status: "ended", endedBy: me.uid }).catch(() => {});
+    },
+    async sendIce(chatId, sid, me, cand) {
+      await addDoc(collection(d, "chats", chatId, "calls", sid, "ice"), { from: me.uid, c: cand, at: serverTimestamp() });
+    },
+    watchIce(chatId, sid, from, cb) {
+      const q = query(collection(d, "chats", chatId, "calls", sid, "ice"), where("from", "==", from));
+      return onSnapshot(q, (snap) => snap.docChanges().forEach((ch) => ch.type === "added" && cb(ch.doc.data().c)), () => {});
     },
     async report(where, msg, me, reason) {
       await addDoc(collection(d, "reports"), { where, msgId: msg.id, about: msg.uid, text: msg.text.slice(0, 500), reason: reason.slice(0, 200), by: me.uid, at: serverTimestamp() });
@@ -282,9 +323,11 @@ function demoLive(): Live {
   // Another tab's localStorage write can land after its broadcast, so also re-read when storage changes.
   window.addEventListener("storage", (e) => {
     const k = e.key || "";
-    const m = k.match(/^ventiy\.live\.(room|chat|chatmsg)\.(.+)$/);
+    const ice = k.match(/^ventiy\.live\.ice\.([^.]+)\.(.+)$/);
+    if (ice) return subs.forEach((f) => f({ t: "ice", sid: ice[1], from: ice[2] }));
+    const m = k.match(/^ventiy\.live\.(room|chat|chatmsg|call)\.(.+)$/);
     if (!m) return;
-    const ev = m[1] === "room" ? { t: "room", room: m[2] } : { t: "chat", id: m[2] };
+    const ev = m[1] === "room" ? { t: "room", room: m[2] } : { t: m[1] === "call" ? "call" : "chat", id: m[2] };
     subs.forEach((f) => f(ev));
   });
   const emit = (e: { t: string; [k: string]: unknown }) => {
@@ -316,7 +359,7 @@ function demoLive(): Live {
   let demoRoom = "site";
   const demoBeat = () => demoMe && emit({ t: "here", uid: demoMe.uid, pseudo: demoMe.pseudo, room: demoRoom });
   subs.add((e) => {
-    if (e.t === "seek") tickets.set(e.uid as string, { uid: e.uid as string, pseudo: e.pseudo as string, topic: e.topic as string, want: e.want as Want, at: (e.since as number) || Date.now(), seen: Date.now() });
+    if (e.t === "seek") tickets.set(e.uid as string, { uid: e.uid as string, pseudo: e.pseudo as string, topic: e.topic as string, want: e.want as Want, via: (e.via as Via) || "text", at: (e.since as number) || Date.now(), seen: Date.now() });
     if (e.t === "unseek") tickets.delete(e.uid as string);
     if (e.t === "matched") (tickets.delete(e.a as string), tickets.delete(e.b as string));
     if (e.t === "ping") demoBeat();
@@ -366,7 +409,7 @@ function demoLive(): Live {
     async connectTo(me, t) {
       if (!tickets.has(t.uid)) throw new Error("taken");
       const id = "chat-" + newId();
-      write("chat." + id, { id, members: [me.uid, t.uid], pseudos: { [me.uid]: me.pseudo, [t.uid]: t.pseudo }, topic: t.topic, open: true });
+      write("chat." + id, { id, members: [me.uid, t.uid], pseudos: { [me.uid]: me.pseudo, [t.uid]: t.pseudo }, topic: t.topic, via: t.via || "text", open: true });
       emit({ t: "matched", chatId: id, a: me.uid, b: t.uid });
       return id;
     },
@@ -381,17 +424,17 @@ function demoLive(): Live {
       write("room." + room, [...list, { id: newId(), uid: me.uid, pseudo: me.pseudo, text: clean(text), at: Date.now() }].slice(-200));
       emit({ t: "room", room });
     },
-    findMatch(me, topic, want, onMatch) {
+    findMatch(me, topic, want, onMatch, via = "text") {
       let done = false;
-      const ticket = { uid: me.uid, pseudo: me.pseudo, topic, want, since: Date.now() };
+      const ticket = { uid: me.uid, pseudo: me.pseudo, topic, want, via, since: Date.now() };
       const h = (e: { t: string; [k: string]: unknown }) => {
         if (done) return;
         if (e.t === "ping") emit({ t: "seek", ...ticket }); // a tab that just opened wants to see the board
         if (e.t === "seek" && e.uid !== me.uid) {
           const o = e as unknown as typeof ticket;
-          if (fits(want, o.want) && fits(o.want, want) && topicFits(topic, o.topic) && !blocked().includes(o.uid)) {
+          if (fits(want, o.want) && fits(o.want, want) && topicFits(topic, o.topic) && (o.via || "text") === via && !blocked().includes(o.uid)) {
             const id = "chat-" + newId();
-            write("chat." + id, { id, members: [me.uid, o.uid], pseudos: { [me.uid]: me.pseudo, [o.uid]: o.pseudo }, topic: topic === "Anything" ? o.topic : topic, open: true });
+            write("chat." + id, { id, members: [me.uid, o.uid], pseudos: { [me.uid]: me.pseudo, [o.uid]: o.pseudo }, topic: topic === "Anything" ? o.topic : topic, via, open: true });
             done = true;
             emit({ t: "matched", chatId: id, a: me.uid, b: o.uid });
             onMatch(id);
@@ -429,6 +472,48 @@ function demoLive(): Live {
     },
     async report() {
       /* in demo mode reports stay local */
+    },
+    watchCall(chatId, cb) {
+      const f = () => cb(read<Call | null>("call." + chatId, null));
+      const h = (e: { t: string; id?: unknown }) => e.t === "call" && e.id === chatId && f();
+      subs.add(h);
+      f();
+      return () => subs.delete(h);
+    },
+    async ring(chatId, me, offer) {
+      const sid = "call-" + newId();
+      write("call." + chatId, { sid, from: me.uid, status: "ringing", offer, at: Date.now() });
+      emit({ t: "call", id: chatId });
+      return sid;
+    },
+    async answer(chatId, sid, ans) {
+      const c = read<Call | null>("call." + chatId, null);
+      if (c?.sid === sid) write("call." + chatId, { ...c, answer: ans, status: "live" });
+      emit({ t: "call", id: chatId });
+    },
+    async hangUp(chatId, sid, me) {
+      const c = read<Call | null>("call." + chatId, null);
+      if (c?.sid === sid) write("call." + chatId, { ...c, status: "ended", endedBy: me.uid });
+      emit({ t: "call", id: chatId });
+    },
+    async sendIce(chatId, sid, me, cand) {
+      const k = `ice.${sid}.${me.uid}`;
+      write(k, [...read<string[]>(k, []), cand]);
+      emit({ t: "ice", id: chatId, sid, from: me.uid });
+    },
+    watchIce(chatId, sid, from, cb) {
+      // Candidates may be sent before we start listening, so keep them and replay what we haven't seen.
+      const k = `ice.${sid}.${from}`;
+      let seen = 0;
+      const f = () => {
+        const list = read<string[]>(k, []);
+        list.slice(seen).forEach(cb);
+        seen = list.length;
+      };
+      const h = (e: { t: string; [k: string]: unknown }) => e.t === "ice" && e.sid === sid && e.from === from && f();
+      subs.add(h);
+      f();
+      return () => subs.delete(h);
     },
   };
 }
