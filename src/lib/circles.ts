@@ -11,7 +11,7 @@ export interface MadeCircle { id: string; name: string; blurb: string; c: string
 /** A circle as both pages show it: people-made, or one of Ventiy's starters. */
 export interface AnyCircle { id: string; name: string; blurb: string; c: string; by: string; byPseudo: string; at: number; max: number; starter: boolean }
 /** Ventiy's starter circles, so the site isn't empty at launch. They rank alongside people's circles. */
-export const STARTER_IDS = ["stress", "campus", "family", "heart", "night"];
+export const STARTER_IDS = ["stress", "campus", "hustle", "family", "heart", "grief", "lonely", "night", "low", "wins"];
 export const STARTERS: AnyCircle[] = ROOMS.filter((r) => STARTER_IDS.includes(r.id)).map((r) => ({ ...r, by: "", byPseudo: "Ventiy", at: 0, max: 30, starter: true }));
 export const DEFAULT_MAX = 12;
 export const MAX_RANGE: [number, number] = [2, 50];
@@ -21,7 +21,7 @@ export const allCircles = (made: MadeCircle[]): AnyCircle[] => [...STARTERS, ...
 export const CIRCLE_HUES = ["#01878a", "#7b5ea7", "#e64424", "#f9a505", "#2d5b9a", "#d9822b", "#e0527a", "#2fa36b"];
 /** How many circles one person may start. */
 export const MAX_MINE = 3;
-const FIXED_ROOM_IDS = ["stress", "campus", "hustle", "family", "heart", "grief", "lonely", "night", "lobby", "linkup", "site"];
+const FIXED_ROOM_IDS = ["stress", "campus", "hustle", "family", "heart", "grief", "lonely", "night", "low", "wins", "lobby", "linkup", "site"];
 
 /** The id for a made circle: "u-" plus the name in lower case with dashes, so two circles can't share a name. */
 export const circleId = (name: string) =>
