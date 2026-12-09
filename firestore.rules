@@ -5,6 +5,8 @@ rules_version = '2';
 // - Others may only change a vent's reaction and reply counters, by one at a time.
 // - Profiles and journals are private to their owner.
 // - Booking requests are visible to their owner and to admins (custom claim admin == true).
+// - Live rooms: anyone signed in can read and post under their own uid; admins can remove messages.
+// - One-to-one chats: only the two members can read them or write in them, and only while open.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -57,6 +59,68 @@ service cloud.firestore {
         && str(request.resource.data.title, 120)
         && str(request.resource.data.note, 600);
       allow update: if isAdmin();
+    }
+
+    // ---------- Live: presence, topic rooms, matching and private chats ----------
+    function rooms() { return ['stress', 'campus', 'hustle', 'family', 'heart', 'grief', 'lonely', 'night', 'lobby', 'linkup']; }
+    function msgOk(d) {
+      return d.uid == request.auth.uid && str(d.text, 500) && d.text.size() > 0 && str(d.pseudo, 40)
+        && d.at == request.time && d.keys().hasOnly(['uid', 'pseudo', 'text', 'at']);
+    }
+
+    match /presence/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isOwner(uid) && request.resource.data.room in rooms()
+        && str(request.resource.data.pseudo, 40) && request.resource.data.seen == request.time;
+      allow delete: if isOwner(uid);
+    }
+
+    match /rooms/{room}/messages/{msgId} {
+      allow read: if signedIn() && room in rooms();
+      allow create: if signedIn() && room in rooms() && msgOk(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Waiting tickets for "link up". The person who finds a match flips both tickets to matched
+    // in the same transaction that creates the chat, so another user may only make that one change.
+    match /queue/{uid} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid) && request.resource.data.uid == uid && request.resource.data.status == 'waiting'
+        && str(request.resource.data.pseudo, 40) && str(request.resource.data.topic, 60) && request.resource.data.want in ['vent', 'listen', 'talk'];
+      allow update: if isOwner(uid) || (signedIn()
+        && resource.data.status == 'waiting'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'chatId'])
+        && request.resource.data.status == 'matched'
+        && getAfter(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.members
+             .hasAll([uid, request.auth.uid]));
+      allow delete: if isOwner(uid);
+    }
+
+    match /chats/{chatId} {
+      function members() { return get(/databases/$(database)/documents/chats/$(chatId)).data.members; }
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn()
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[0] == request.auth.uid
+        && request.resource.data.members[1] != request.auth.uid
+        && request.resource.data.open == true
+        && getAfter(/databases/$(database)/documents/queue/$(request.resource.data.members[1])).data.chatId == chatId;
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open', 'endedBy'])
+        && request.resource.data.open == false && request.resource.data.endedBy == request.auth.uid;
+
+      match /messages/{msgId} {
+        allow read: if signedIn() && request.auth.uid in members();
+        allow create: if signedIn() && request.auth.uid in members()
+          && get(/databases/$(database)/documents/chats/$(chatId)).data.open == true
+          && msgOk(request.resource.data);
+      }
+    }
+
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid
+        && str(request.resource.data.text, 500) && str(request.resource.data.reason, 200);
+      allow read, delete: if isAdmin();
     }
   }
 }
