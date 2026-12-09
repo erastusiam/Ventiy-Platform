@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { TEAM } from "../lib/constants";
 import { initials } from "../lib/util";
-import { HERO_VIDEO, PHOTOS, type Photo, sized, srcSet } from "../lib/media";
+import { Clip } from "../components/Clip";
+import { CLIPS, type Clip as ClipT, HERO_VIDEO, PHOTOS, sized } from "../lib/media";
 import "./home.css";
 
 /* The homepage is one night turning into morning: the sky colour follows your scroll,
@@ -12,10 +13,10 @@ import "./home.css";
 const LANTERNS = ["I can't sleep", "Nobody sees me", "Too much pressure", "I miss her", "I'm tired of pretending", "What if I fail", "I feel stuck", "I just need a break", "Am I enough?", "Everyone expects so much"];
 const WHISPERS = ["I haven't slept a full night in three months", "Everyone thinks I've made it", "I eat lunch alone and pretend to text", "First week without a panic attack", "My family needs me to be strong", "Some mornings I still reach to call her", "Today I said no, and it felt okay"];
 const WHEEL: [string, string, string][] = [["Hopeful", "#f9a505", "Light is coming back in."], ["Grounded", "#01878a", "Steady, here, enough."], ["Grateful", "#d9822b", "Noticing what is good."], ["Frustrated", "#e64424", "Something matters to you."], ["Anxious", "#7b5ea7", "Your body is trying to protect you."], ["Overwhelmed", "#2d5b9a", "Too much, all at once."], ["Heavy", "#4b5d79", "Sadness asking to be seen."], ["Isolated", "#6b7f99", "Wanting to be known."]];
-const SCENES: [Photo, string, string][] = [
-  [PHOTOS.night, "2 a.m., wide awake", "When the house is quiet and your mind isn't, the circles are still awake too."],
-  [PHOTOS.journal, "Words on paper", "Six guided journal templates help you untangle a hard day, privately."],
-  [PHOTOS.friends, "The circle around you", "Peers who understand, and a therapist when you're ready. Healing is easier together."],
+const SCENES: [ClipT, string, string][] = [
+  [CLIPS.night, "2 a.m., wide awake", "When the house is quiet and your mind isn't, the circles are still awake too."],
+  [CLIPS.journal, "Words on paper", "Six guided journal templates help you untangle a hard day, privately."],
+  [CLIPS.friends, "The circle around you", "Peers who understand, and a therapist when you're ready. Healing is easier together."],
 ];
 const STOPS: [number, number[]][] = [[0, [7, 26, 51]], [0.3, [16, 36, 72]], [0.48, [120, 52, 70]], [0.6, [230, 120, 70]], [0.72, [249, 196, 120]], [0.84, [223, 243, 241]], [1, [246, 251, 250]]];
 
@@ -28,15 +29,11 @@ const skyAt = (p: number) => {
   return STOPS[STOPS.length - 1][1];
 };
 
-const CREDITS = Object.values(PHOTOS).filter((p, i, a) => a.findIndex((q) => q.by === p.by) === i);
+const CREDITS = [...Object.values(CLIPS), ...Object.values(PHOTOS)].filter((p, i, a) => a.findIndex((q) => q.by === p.by) === i);
 
 function rng(seed: number) {
   let s = seed;
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
-
-function Img({ p, w, sizes, className, eager }: { p: Photo; w: number; sizes: string; className?: string; eager?: boolean }) {
-  return <img className={className} src={sized(p.src, w)} srcSet={srcSet(p.src)} sizes={sizes} alt={p.alt} loading={eager ? "eager" : "lazy"} decoding="async" />;
 }
 
 function arc(i: number, n: number) {
@@ -182,7 +179,7 @@ export default function Home() {
           <h1 className="rv">Some feelings are too heavy to carry alone.</h1>
           <p className="c-lead rv d1">Ventiy is a safe, anonymous place to say what you really feel, let it go, and slowly feel lighter. Peers who understand, gentle AI insight, and real therapists when you need more.</p>
           <div className="c-acts rv d2">
-            <Link className="c-btn hot" to="/vent">
+            <Link viewTransition className="c-btn hot" to="/vent">
               Start venting anonymously
             </Link>
             <a className="c-btn line" href="#how">
@@ -309,7 +306,7 @@ export default function Home() {
       {/* Full-bleed parallax: home */}
       <section className="c-band" aria-label="Made in Nairobi">
         <div className="c-par" data-par="0.14">
-          <Img p={PHOTOS.nairobi} w={1800} sizes="100vw" />
+          <Clip c={CLIPS.nairobi} sizes="100vw" />
         </div>
         <div className="c-band-veil" />
         <div className="cw">
@@ -357,7 +354,7 @@ export default function Home() {
             {SCENES.map(([p, t, s], i) => (
               <figure key={t} className={`c-scene rv d${i}`}>
                 <div className="c-par" data-par="0.08">
-                  <Img p={p} w={900} sizes="(max-width: 900px) 92vw, 32vw" />
+                  <Clip c={p} sizes="(max-width: 900px) 92vw, 32vw" />
                 </div>
                 <figcaption>
                   <b>{t}</b>
@@ -375,21 +372,21 @@ export default function Home() {
             <h2 className="rv">When you're ready for more, care is close.</h2>
             <p className="c-p rv d1">Ventiy bridges the gap between letting it out and getting support. Licensed, culturally aware professionals, at prices that make sense here.</p>
             <div className="c-offers">
-              <Link to="/heal" className="c-offer rv d1" style={{ ["--c" as string]: "#01878a" }}>
+              <Link viewTransition to="/heal" className="c-offer rv d1" style={{ ["--c" as string]: "#01878a" }}>
                 <i>1</i>
                 <div>
                   <b>Small group sessions</b>
                   <span>8 to 12 people, led by a licensed professional, for far less than a solo session.</span>
                 </div>
               </Link>
-              <Link to="/heal" className="c-offer rv d2" style={{ ["--c" as string]: "#e64424" }}>
+              <Link viewTransition to="/heal" className="c-offer rv d2" style={{ ["--c" as string]: "#e64424" }}>
                 <i>2</i>
                 <div>
                   <b>One-on-one therapy</b>
                   <span>Private virtual sessions in English and Swahili.</span>
                 </div>
               </Link>
-              <Link to="/journal" className="c-offer rv d3" style={{ ["--c" as string]: "#7b5ea7" }}>
+              <Link viewTransition to="/journal" className="c-offer rv d3" style={{ ["--c" as string]: "#7b5ea7" }}>
                 <i>3</i>
                 <div>
                   <b>Guided tools, any time</b>
@@ -401,7 +398,7 @@ export default function Home() {
           <div className="c-carepic rv">
             <div className="c-photo">
               <div className="c-par" data-par="0.08">
-                <Img p={PHOTOS.therapy} w={1000} sizes="(max-width: 900px) 92vw, 44vw" />
+                <Clip c={CLIPS.therapy} sizes="(max-width: 900px) 92vw, 44vw" />
               </div>
             </div>
             <div className="c-breathe">
@@ -433,17 +430,17 @@ export default function Home() {
       {/* The page ends at sunrise */}
       <section className="c-cta" id="join">
         <div className="c-par" data-par="0.16">
-          <Img p={PHOTOS.sunrise} w={1800} sizes="100vw" />
+          <Clip c={CLIPS.sunrise} sizes="100vw" />
         </div>
         <div className="c-cta-veil" />
         <div className="cw">
           <h2 className="rv">It's morning somewhere in you.</h2>
           <p className="rv d1">Join the first Ventiy circles. Anonymous, free to start, and built for young people across Africa.</p>
           <div className="c-acts rv d2">
-            <Link className="c-btn hot" to="/vent">
+            <Link viewTransition className="c-btn hot" to="/vent">
               Start venting anonymously
             </Link>
-            <Link className="c-btn light" to="/heal">
+            <Link viewTransition className="c-btn light" to="/heal">
               Find a therapist
             </Link>
           </div>
@@ -451,11 +448,11 @@ export default function Home() {
       </section>
 
       <p className="c-credits">
-        Film by{" "}
+        Videos from Pexels and fallback photos from Unsplash, by{" "}
         <a href={HERO_VIDEO.link} target="_blank" rel="noreferrer">
           {HERO_VIDEO.by}
-        </a>{" "}
-        on Pexels. Photos on Unsplash by{" "}
+        </a>
+        {", "}
         {CREDITS.map((p, i, a) => (
           <span key={p.link}>
             <a href={p.link} target="_blank" rel="noreferrer">

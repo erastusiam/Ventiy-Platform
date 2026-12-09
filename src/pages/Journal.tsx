@@ -54,12 +54,10 @@ export default function Journal() {
   };
 
   return (
-    <section>
-      <Band>
-        <h1>
-          Mood journal and <span className="hl3">guided reflection</span>
-        </h1>
-        <p className="lead">Choose a framework, from gratitude to CBT grounding, and turn raw feelings into clear, kind self-understanding. Your journal is private to you.</p>
+    <section className="place place-notebook">
+      <Band place="notebook" kicker="The Notebook">
+        <h1>A page that is only yours.</h1>
+        <p className="lead">Pick a prompt, pour it out, and watch a messy day become a little clearer. Your notebook is private, always.</p>
       </Band>
       <main className="wrap">
         <div className="stats3">

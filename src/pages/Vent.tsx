@@ -54,12 +54,10 @@ export default function VentPage() {
   };
 
   return (
-    <section>
-      <Band>
-        <h1>
-          Speak freely. <span className="hl1">Be heard.</span>
-        </h1>
-        <p className="lead">In our anonymous circles your pain is valid, your wins are celebrated, and you are never alone. You post under a pseudonym; your real name is never shown.</p>
+    <section className="place place-fireside">
+      <Band place="fireside" kicker="The Fireside">
+        <h1>Pull up a seat. <span className="hl3">Say what's heavy.</span></h1>
+        <p className="lead">Around this fire no one knows your name, only how you feel. Share in a moderated circle, send warmth to someone who gets it, and let the circle hold a little of what you carry.</p>
         <div className="acts">
           <button className="btn hot" type="button" onClick={() => formRef.current?.scrollIntoView({ behavior: "smooth" })}>
             Share a vent anonymously

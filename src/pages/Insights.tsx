@@ -33,12 +33,10 @@ export default function Insights() {
   const link = res ? LINKS[res.next] || LINKS.journal : LINKS.journal;
 
   return (
-    <section>
-      <Band>
-        <h1>
-          Understand what you are <span className="hl1">feeling</span>
-        </h1>
-        <p className="lead">Write what is going on. Ventiy's AI names the emotion, spots thinking traps like catastrophising or all-or-nothing thinking, offers a kinder way to see it, and suggests one small step for your body and mind.</p>
+    <section className="place place-lake">
+      <Band place="lake" kicker="The Still Lake">
+        <h1>Write it on the water. <span className="hl1">See it clearly.</span></h1>
+        <p className="lead">Let your thoughts settle like a lake at night. Ventiy's AI reflects them back: the feeling underneath, any thinking traps, a kinder way to see it, and one small step.</p>
       </Band>
       <main className="wrap">
         <div className="grid2">
@@ -63,7 +61,7 @@ export default function Insights() {
               </button>
             </div>
           </div>
-          <div className="card res" ref={resRef} aria-live="polite">
+          <div className="card res" ref={resRef} aria-live="polite" key={res ? res.summary : "empty"} style={{ ["--c" as string]: col || "#4fd0cf" }}>
             {!res ? (
               <>
                 <h2 style={{ fontSize: 22 }}>Your reflection appears here</h2>

@@ -32,13 +32,13 @@ export function Layout() {
       {s.mode === "demo" && <div className="banner">Demo mode: data stays in this browser until Firebase is connected.</div>}
       <header className="top">
         <div className="bar">
-          <Link className="brand" to="/">
+          <Link className="brand" to="/" viewTransition>
             <img src="/mark.png" alt="" />
             ventiy
           </Link>
           <nav className="tabs" aria-label="Main">
             {NAV.map(([to, label]) => (
-              <NavLink key={to} to={to} end={to === "/"}>
+              <NavLink key={to} to={to} end={to === "/"} viewTransition>
                 {label}
               </NavLink>
             ))}
@@ -48,7 +48,7 @@ export function Layout() {
             <button className="btn hot" type="button" onClick={() => setRel(true)}>
               ✦ <span>Release a thought</span>
             </button>
-            <Link className="me" to="/sanctuary" title="Your sanctuary">
+            <Link className="me" to="/sanctuary" title="Your sanctuary" viewTransition>
               {initials(s.profile.pseudo)}
             </Link>
           </div>
