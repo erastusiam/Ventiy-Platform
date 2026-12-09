@@ -1,8 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Band } from "../../components/Band";
-import { useMe } from "../../components/LiveTalk";
-import { live, ROOMS, TOPICS, WANTS, type Person, type Want } from "../../lib/live";
+import { Roll, usePulse } from "../../components/LivePulse";
+import { hue, useMe } from "../../components/LiveTalk";
+import { goodFor, live, ROOMS, TOPICS, WANTS, type Ticket, type Want } from "../../lib/live";
+import { useStore } from "../../lib/store";
+
+const THEY: Record<Want, [string, string]> = {
+  vent: ["needs to vent", "Listen to them"],
+  listen: ["can listen", "Vent to them"],
+  talk: ["wants to talk", "Talk with them"],
+};
+const mins = (t: number) => {
+  const m = Math.floor((Date.now() - t) / 60_000);
+  return m < 1 ? "just now" : m + " min";
+};
 
 const LOOKING: Record<Want, string> = {
   vent: "Looking for someone who can listen",
@@ -13,14 +25,16 @@ const LOOKING: Record<Want, string> = {
 export default function Lobby() {
   const me = useMe();
   const nav = useNavigate();
-  const [people, setPeople] = useState<Person[]>([]);
+  const s = useStore();
+  const pulse = usePulse();
+  const people = pulse.people;
+  const [joining, setJoining] = useState("");
   const [want, setWant] = useState<Want>("vent");
   const [topic, setTopic] = useState("Anything");
   const [seeking, setSeeking] = useState(0); // time we started looking, 0 when not
   const [now, setNow] = useState(Date.now());
 
   const loc = useLocation();
-  useEffect(() => live.watchPresence(setPeople), []);
   useEffect(() => {
     if (!loc.hash) return;
     const t = window.setTimeout(() => document.getElementById(loc.hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
@@ -43,7 +57,24 @@ export default function Lobby() {
     for (const p of people) c[p.room] = (c[p.room] || 0) + 1;
     return c;
   }, [people]);
-  const online = new Set(people.map((p) => p.uid).concat(me ? [me.uid] : [])).size;
+  // Everyone waiting except me, best matches for what I picked first.
+  const board = useMemo(() => {
+    const others = pulse.queue.filter((t) => t.uid !== me?.uid);
+    return others.map((t) => ({ t, good: goodFor(want, topic, t) })).sort((a, b) => Number(b.good) - Number(a.good));
+  }, [pulse.queue, me?.uid, want, topic]);
+  const connect = async (t: Ticket) => {
+    if (!me || joining) return;
+    setJoining(t.uid);
+    setSeeking(0);
+    try {
+      const id = await live.connectTo(me, t);
+      nav("/live/chat/" + id, { viewTransition: true });
+    } catch {
+      s.notify(`${t.pseudo} just connected with someone else. Try another person.`);
+    } finally {
+      setJoining("");
+    }
+  };
   const waited = seeking ? Math.floor((now - seeking) / 1000) : 0;
 
   return (
@@ -58,10 +89,27 @@ export default function Lobby() {
           <a className="btn ghost" href="#linkup">
             Link up with someone
           </a>
-          <span className="lv-online">
-            <i /> {online} {online === 1 ? "person" : "people"} online now
-          </span>
         </div>
+        <dl className="lv-stats" aria-live="polite">
+          <div>
+            <dt>online now</dt>
+            <dd>
+              <i /> <Roll n={pulse.online} />
+            </dd>
+          </div>
+          <div>
+            <dt>rooms live</dt>
+            <dd>
+              <Roll n={pulse.rooms} />
+            </dd>
+          </div>
+          <div>
+            <dt>open to chat</dt>
+            <dd>
+              <Roll n={pulse.open} />
+            </dd>
+          </div>
+        </dl>
       </Band>
 
       <main className="wrap lv-main">
@@ -103,8 +151,35 @@ export default function Lobby() {
           <header className="lv-head">
             <p className="pl-kicker">Link up</p>
             <h2>One stranger. One conversation.</h2>
-            <p>Tell us what you need and we'll pair you with someone online who can meet you there. Either of you can end the chat at any time.</p>
+            <p>Pick someone who's open to chat right now, or tell us what you need and we'll pair you automatically. Either of you can end the chat at any time.</p>
           </header>
+
+          <div className="lv-board">
+            <h3>
+              Open to chat now <span>{board.length}</span>
+            </h3>
+            {board.length === 0 ? (
+              <p className="lv-board-empty">No one is waiting this minute. Press Find someone below and you'll be first on the board, so the next person can connect with you.</p>
+            ) : (
+              <ul>
+                {board.slice(0, 12).map(({ t, good }) => (
+                  <li key={t.uid} className={good ? "good" : ""} style={{ "--h": hue(t.uid) } as React.CSSProperties}>
+                    <i className="lv-av">{t.pseudo.split(" ").map((w) => w[0]).join("")}</i>
+                    <div>
+                      <b>{t.pseudo}</b>
+                      <small>
+                        {THEY[t.want][0]} · {t.topic === "Anything" ? "any topic" : t.topic} · {mins(t.at)}
+                      </small>
+                      {good && <em>Good match for you</em>}
+                    </div>
+                    <button type="button" className="btn" disabled={!me || !!joining} onClick={() => connect(t)}>
+                      {joining === t.uid ? "Connecting…" : THEY[t.want][1]}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           {!seeking ? (
             <form

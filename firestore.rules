@@ -62,7 +62,7 @@ service cloud.firestore {
     }
 
     // ---------- Live: presence, topic rooms, matching and private chats ----------
-    function rooms() { return ['stress', 'campus', 'hustle', 'family', 'heart', 'grief', 'lonely', 'night', 'lobby', 'linkup']; }
+    function rooms() { return ['stress', 'campus', 'hustle', 'family', 'heart', 'grief', 'lonely', 'night', 'lobby', 'linkup', 'site']; }
     function msgOk(d) {
       return d.uid == request.auth.uid && str(d.text, 500) && d.text.size() > 0 && str(d.pseudo, 40)
         && d.at == request.time && d.keys().hasOnly(['uid', 'pseudo', 'text', 'at']);

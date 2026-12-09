@@ -47,6 +47,13 @@ const topicFits = (a: string, b: string) => a === b || a === "Anything" || b ===
 export interface Me { uid: string; pseudo: string }
 export interface Msg { id: string; uid: string; pseudo: string; text: string; at: number; sample?: boolean }
 export interface Person { uid: string; pseudo: string; room: string }
+/** Someone waiting in Link up, shown on the "open to chat" board. */
+export interface Ticket { uid: string; pseudo: string; topic: string; want: Want; at: number }
+/** What I should be when I connect to someone: a venter needs a listener, and so on. */
+export const answer = (w: Want): Want => (w === "vent" ? "listen" : w === "listen" ? "vent" : "talk");
+export const goodFor = (mine: Want, myTopic: string, t: Ticket) => fits(mine, t.want) && fits(t.want, mine) && topicFits(myTopic, t.topic);
+const TICKET_FRESH = 3 * 60_000; // a waiting ticket refreshes every minute; older ones are from closed tabs
+
 export interface ChatMeta { id: string; members: string[]; pseudos: Record<string, string>; topic: string; open: boolean; endedBy?: string }
 
 export const MAX_MSG = 500;
@@ -70,7 +77,12 @@ export const hasLink = (t: string) => /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net
 
 export interface Live {
   watchPresence(cb: (people: Person[]) => void): () => void;
+  /** Counts this visitor as online anywhere on the site. Call once, from the layout. */
+  online(me: Me): () => void;
+  /** Marks which live room this visitor is in; leaving goes back to "site". */
   enterRoom(room: string, me: Me): () => void;
+  watchQueue(cb: (t: Ticket[]) => void): () => void;
+  connectTo(me: Me, t: Ticket): Promise<string>;
   watchRoom(room: string, cb: (m: Msg[]) => void): () => void;
   sendRoom(room: string, me: Me, text: string): Promise<void>;
   findMatch(me: Me, topic: string, want: Want, onMatch: (chatId: string) => void): () => void;
@@ -83,20 +95,79 @@ export interface Live {
 /* ---------------- Firebase: real time for everyone ---------------- */
 function firebaseLive(): Live {
   const d = db!;
+  let fbMe: Me | null = null;
+  let fbRoom = "site";
+  const fbBeat = () => {
+    if (fbMe) setDoc(doc(d, "presence", fbMe.uid), { room: fbRoom, pseudo: fbMe.pseudo, seen: serverTimestamp() }).catch(() => {});
+  };
+  /** Opens a chat with someone waiting, flipping both tickets in one transaction. Null if they were taken. */
+  const pair = async (me: Me, uid: string, pseudo: string, topic: string): Promise<string | null> => {
+    const chatRef = doc(collection(d, "chats"));
+    const mine = doc(d, "queue", me.uid);
+    try {
+      await runTransaction(d, async (tx) => {
+        const theirs = doc(d, "queue", uid);
+        const [a, b] = [await tx.get(mine), await tx.get(theirs)];
+        if (a.data()?.status !== "waiting" || b.data()?.status !== "waiting") throw new Error("taken");
+        tx.set(chatRef, { members: [me.uid, uid], pseudos: { [me.uid]: me.pseudo, [uid]: pseudo }, topic, open: true, at: serverTimestamp() });
+        tx.update(theirs, { status: "matched", chatId: chatRef.id });
+        tx.update(mine, { status: "matched", chatId: chatRef.id });
+      });
+      return chatRef.id;
+    } catch {
+      return null;
+    }
+  };
   return {
     watchPresence(cb) {
       const q = query(collection(d, "presence"), where("seen", ">", Timestamp.fromMillis(Date.now() - FRESH)));
       return onSnapshot(q, (snap) => cb(snap.docs.map((x) => ({ uid: x.id, pseudo: x.data().pseudo, room: x.data().room })).filter((p) => !blocked().includes(p.uid))));
     },
-    enterRoom(room, me) {
-      const ref = doc(d, "presence", me.uid);
-      const beat = () => setDoc(ref, { room, pseudo: me.pseudo, seen: serverTimestamp() }).catch(() => {});
+    online(me) {
+      fbMe = me;
+      const beat = () => fbBeat();
       beat();
       const t = window.setInterval(beat, 40_000);
+      const bye = () => deleteDoc(doc(d, "presence", me.uid)).catch(() => {});
+      window.addEventListener("pagehide", bye);
       return () => {
         window.clearInterval(t);
-        deleteDoc(ref).catch(() => {});
+        window.removeEventListener("pagehide", bye);
+        bye();
       };
+    },
+    enterRoom(room, me) {
+      fbMe = me;
+      fbRoom = room;
+      fbBeat();
+      return () => {
+        fbRoom = "site";
+        fbBeat();
+      };
+    },
+    watchQueue(cb) {
+      const q = query(collection(d, "queue"), where("status", "==", "waiting"), limit(60));
+      return onSnapshot(
+        q,
+        (snap) =>
+          cb(
+            snap.docs
+              .map((x) => ({ ...(x.data() as Omit<Ticket, "at">), at: ms(x.data().at) }))
+              .filter((t) => Date.now() - t.at < TICKET_FRESH && !blocked().includes(t.uid))
+              .sort((a, b) => a.at - b.at),
+          ),
+        () => cb([]),
+      );
+    },
+    async connectTo(me, t) {
+      const mine = doc(d, "queue", me.uid);
+      await setDoc(mine, { uid: me.uid, pseudo: me.pseudo, topic: t.topic, want: answer(t.want), status: "waiting", at: serverTimestamp() });
+      const id = await pair(me, t.uid, t.pseudo, t.topic);
+      if (!id) {
+        deleteDoc(mine).catch(() => {});
+        throw new Error("taken");
+      }
+      return id;
     },
     watchRoom(room, cb) {
       const q = query(collection(d, "rooms", room, "messages"), orderBy("at", "desc"), limit(120));
@@ -136,31 +207,17 @@ function firebaseLive(): Live {
           .filter((c) => c.uid !== me.uid && !block.includes(c.uid) && fits(want, c.want) && fits(c.want, want) && topicFits(topic, c.topic))
           .filter((c) => Date.now() - ms(c.at) < 10 * 60_000);
         for (const c of cands) {
-          const chatRef = doc(collection(d, "chats"));
-          try {
-            await runTransaction(d, async (tx) => {
-              const theirs = doc(d, "queue", c.uid);
-              const [a, b] = [await tx.get(mine), await tx.get(theirs)];
-              if (a.data()?.status !== "waiting" || b.data()?.status !== "waiting") throw new Error("taken");
-              tx.set(chatRef, {
-                members: [me.uid, c.uid],
-                pseudos: { [me.uid]: me.pseudo, [c.uid]: c.pseudo },
-                topic: topic === "Anything" ? c.topic : topic,
-                open: true,
-                at: serverTimestamp(),
-              });
-              tx.update(theirs, { status: "matched", chatId: chatRef.id });
-              tx.update(mine, { status: "matched", chatId: chatRef.id });
-            });
-            finish(chatRef.id);
-            return;
-          } catch {
-            /* someone else got them first; try the next */
-          }
+          const id = await pair(me, c.uid, c.pseudo, topic === "Anything" ? c.topic : topic);
+          if (id) return finish(id);
         }
       };
       tryMatch();
-      const t = window.setInterval(tryMatch, 5000);
+      let n = 0;
+      // Look again every 5 seconds, and refresh our ticket every minute so we stay on the board.
+      const t = window.setInterval(() => {
+        if (++n % 12 === 0 && !done) updateDoc(mine, { at: serverTimestamp() }).catch(() => {});
+        tryMatch();
+      }, 5000);
       return () => {
         window.clearInterval(t);
         unsub();
@@ -254,7 +311,15 @@ function demoLive(): Live {
     const seed = (SEED[room] || []).map(([p, t], i, a) => ({ id: room + "-s" + i, uid: "sample-" + i, pseudo: p, text: t, at: now - (a.length - i) * 7 * 60_000, sample: true }));
     return [...seed, ...read<Msg[]>("room." + room, [])].filter((m) => !blocked().includes(m.uid));
   };
+  const tickets = new Map<string, Ticket & { seen: number }>();
+  let demoMe: Me | null = null;
+  let demoRoom = "site";
+  const demoBeat = () => demoMe && emit({ t: "here", uid: demoMe.uid, pseudo: demoMe.pseudo, room: demoRoom });
   subs.add((e) => {
+    if (e.t === "seek") tickets.set(e.uid as string, { uid: e.uid as string, pseudo: e.pseudo as string, topic: e.topic as string, want: e.want as Want, at: (e.since as number) || Date.now(), seen: Date.now() });
+    if (e.t === "unseek") tickets.delete(e.uid as string);
+    if (e.t === "matched") (tickets.delete(e.a as string), tickets.delete(e.b as string));
+    if (e.t === "ping") demoBeat();
     if (e.t === "here") people.set(e.uid as string, { uid: e.uid as string, pseudo: e.pseudo as string, room: e.room as string, seen: Date.now() });
     if (e.t === "gone") people.delete(e.uid as string);
   });
@@ -268,17 +333,42 @@ function demoLive(): Live {
       f();
       return () => subs.delete(h);
     },
-    enterRoom(room, me) {
-      const beat = () => emit({ t: "here", uid: me.uid, pseudo: me.pseudo, room });
-      const onPing = (e: { t: string }) => e.t === "ping" && beat();
-      subs.add(onPing);
-      beat();
-      const t = window.setInterval(beat, 20_000);
+    online(me) {
+      demoMe = me;
+      demoBeat();
+      const t = window.setInterval(demoBeat, 20_000);
+      const bye = () => emit({ t: "gone", uid: me.uid });
+      window.addEventListener("pagehide", bye);
       return () => {
         window.clearInterval(t);
-        subs.delete(onPing);
-        emit({ t: "gone", uid: me.uid });
+        window.removeEventListener("pagehide", bye);
+        bye();
       };
+    },
+    enterRoom(room, me) {
+      demoMe = me;
+      demoRoom = room;
+      demoBeat();
+      return () => {
+        demoRoom = "site";
+        demoBeat();
+      };
+    },
+    watchQueue(cb) {
+      const f = () => cb([...tickets.values()].filter((t) => Date.now() - t.seen < 12_000 && !blocked().includes(t.uid)).sort((a, b) => a.at - b.at));
+      const h = (e: { t: string }) => ["seek", "unseek", "matched"].includes(e.t) && f();
+      subs.add(h);
+      emit({ t: "ping" });
+      f();
+      const t = window.setInterval(f, 4000);
+      return () => (subs.delete(h), window.clearInterval(t));
+    },
+    async connectTo(me, t) {
+      if (!tickets.has(t.uid)) throw new Error("taken");
+      const id = "chat-" + newId();
+      write("chat." + id, { id, members: [me.uid, t.uid], pseudos: { [me.uid]: me.pseudo, [t.uid]: t.pseudo }, topic: t.topic, open: true });
+      emit({ t: "matched", chatId: id, a: me.uid, b: t.uid });
+      return id;
     },
     watchRoom(room, cb) {
       const h = (e: { t: string; room?: unknown }) => e.t === "room" && e.room === room && cb(roomMsgs(room));
@@ -293,9 +383,10 @@ function demoLive(): Live {
     },
     findMatch(me, topic, want, onMatch) {
       let done = false;
-      const ticket = { uid: me.uid, pseudo: me.pseudo, topic, want };
+      const ticket = { uid: me.uid, pseudo: me.pseudo, topic, want, since: Date.now() };
       const h = (e: { t: string; [k: string]: unknown }) => {
         if (done) return;
+        if (e.t === "ping") emit({ t: "seek", ...ticket }); // a tab that just opened wants to see the board
         if (e.t === "seek" && e.uid !== me.uid) {
           const o = e as unknown as typeof ticket;
           if (fits(want, o.want) && fits(o.want, want) && topicFits(topic, o.topic) && !blocked().includes(o.uid)) {
@@ -317,6 +408,7 @@ function demoLive(): Live {
       return () => {
         window.clearInterval(t);
         subs.delete(h);
+        if (!done) emit({ t: "unseek", uid: me.uid });
       };
     },
     watchChat(id, cb) {

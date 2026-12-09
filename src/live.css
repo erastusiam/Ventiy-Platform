@@ -149,3 +149,33 @@
 }
 @media(prefers-reduced-motion:reduce){.lv-lanterns li,.pl-lights *,.lv-orbs *{animation:none!important}}
 .place-gathering{overflow-x:clip}
+
+/* live pulse in the top bar */
+.pulse{display:inline-flex;align-items:center;gap:5px;color:#cfe0f2;text-decoration:none;font-weight:600;white-space:nowrap}
+.pulse:hover{color:#fff}
+.pulse i,.lv-stats i{width:8px;height:8px;border-radius:50%;background:#5be38a;animation:alive 2s infinite}
+.pulse b{color:#fff;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.pulse span{display:none}}
+
+/* hero counters */
+.lv-stats{display:flex;flex-wrap:wrap;gap:12px 34px;margin:30px 0 0}
+.lv-stats div{display:grid;gap:2px}
+.lv-stats dt{order:2;font-size:12.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.lv-stats dd{margin:0;display:flex;align-items:center;gap:10px;font:600 clamp(34px,4vw,52px)/1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums;color:#ffd27a}
+.lv-stats div:first-child dd{color:#fff}
+
+/* open to chat board */
+.lv-board{margin:0 0 40px}
+.lv-board h3{font:600 22px Fraunces,Georgia,serif;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.lv-board h3 span{font:700 13px Nunito Sans,sans-serif;padding:2px 10px;border-radius:99px;background:rgba(91,227,138,.18);color:#5be38a}
+.lv-board-empty{color:var(--soft);margin:0;padding:18px 22px;border-radius:999px;border:1px dashed var(--line);max-width:760px}
+.lv-board ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px}
+.lv-board li{flex:1 1 300px;max-width:460px;display:flex;align-items:center;gap:14px;padding:10px 10px 10px 12px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--line);animation:pop .4s cubic-bezier(.2,.7,.2,1)}
+.lv-board li.good{border-color:color-mix(in srgb,var(--h) 70%,transparent);background:linear-gradient(90deg,color-mix(in srgb,var(--h) 16%,transparent),rgba(255,255,255,.03));box-shadow:0 18px 40px -28px var(--h)}
+.lv-av{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:700 15px Quicksand,sans-serif;font-style:normal;color:#14122a;background:radial-gradient(circle at 35% 30%,#fff 0,var(--h) 60%);box-shadow:0 0 18px color-mix(in srgb,var(--h) 60%,transparent);position:relative}
+.lv-av::after{content:"";position:absolute;right:1px;bottom:1px;width:11px;height:11px;border-radius:50%;background:#5be38a;border:2px solid #0c1026}
+.lv-board li>div{flex:1;min-width:0;display:grid;gap:1px}
+.lv-board li b{font-size:15px}
+.lv-board li small{color:var(--soft);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-board li em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--h)}
+.lv-board li .btn{flex:none;border-radius:999px;padding:10px 16px;font-size:14px}
