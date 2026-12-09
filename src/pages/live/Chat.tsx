@@ -69,7 +69,7 @@ function PeerChat({ id }: { id: string }) {
   };
 
   return (
-    <Shell title={`You and ${name}`} sub={`${meta.via === "voice" ? "Voice call · " : ""}Talking about ${meta.topic === "Anything" ? "whatever's on your mind" : meta.topic.toLowerCase()}. Be gentle with each other.`} onEnd={end} ended={ended}>
+    <Shell title={`You and ${name}`} sub={`${meta.via === "voice" ? "Voice Vent · " : ""}Talking about ${meta.topic === "Anything" ? "whatever's on your mind" : meta.topic.toLowerCase()}. Be gentle with each other.`} onEnd={end} ended={ended}>
       <VoiceCall chatId={id} me={me} other={other} otherName={name} open={!ended} big={meta.via === "voice"} />
       <LiveTalk
         me={me}

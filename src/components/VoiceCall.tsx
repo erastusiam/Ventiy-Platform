@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { live, type Call, type Me } from "../lib/live";
 
-const ICE: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+export const ICE: RTCIceServer[] = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
 // Optional relay (TURN) server for strict mobile networks. Set these in Vercel to enable it.
 const TURN = import.meta.env.VITE_TURN_URL as string | undefined;
 if (TURN) ICE.push({ urls: TURN.split(","), username: import.meta.env.VITE_TURN_USER as string, credential: import.meta.env.VITE_TURN_PASS as string });
@@ -77,7 +77,7 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
         setPhase("live");
       }
       if (p.connectionState === "failed") {
-        setNote("The call couldn't connect on this network. Keep chatting by text, or try again on Wi-Fi.");
+        setNote("Voice Vent couldn't connect on this network. Keep chatting by text, or try again on Wi-Fi.");
         hang();
       }
     };
@@ -98,7 +98,7 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
       for (const c of outbox.current.splice(0)) live.sendIce(chatId, id, me, c).catch(() => {});
       listenIce(id);
     } catch {
-      setNote("Ventiy needs your microphone for calls. Allow it in your browser and try again.");
+      setNote("Ventiy needs your microphone for Voice Vent. Allow it in your browser and try again.");
       cleanup();
       setPhase("idle");
     }
@@ -117,7 +117,7 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
       await p.setLocalDescription(ans);
       await live.answer(chatId, call.sid, JSON.stringify(ans));
     } catch {
-      setNote("Ventiy needs your microphone for calls. Allow it in your browser and try again.");
+      setNote("Ventiy needs your microphone for Voice Vent. Allow it in your browser and try again.");
       hang();
     }
   };
@@ -144,7 +144,7 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
           await flushIn();
         }
         if (c.status === "ended" && (c.sid === sid.current || phaseRef.current === "incoming")) {
-          if (c.endedBy && c.endedBy !== me.uid) setNote(phaseRef.current === "live" ? `${otherName} ended the call.` : "The call was cancelled.");
+          if (c.endedBy && c.endedBy !== me.uid) setNote(phaseRef.current === "live" ? `${otherName} ended the Voice Vent.` : "The Voice Vent was cancelled.");
           cleanup();
           sid.current = "";
           setPhase("ended");
@@ -157,7 +157,7 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
   useEffect(() => {
     if (phase === "calling") {
       const t = window.setTimeout(() => {
-        setNote(`${otherName} didn't pick up. You can keep chatting by text.`);
+        setNote(`${otherName} didn't join. You can keep chatting by text.`);
         hang();
       }, RING_MS);
       return () => window.clearTimeout(t);
@@ -180,7 +180,7 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
 
   if (!open && phase !== "live") return <audio ref={audio} autoPlay />;
   return (
-    <div className={"vc vc-" + phase + (big ? " big" : "")} role="region" aria-label="Voice call">
+    <div className={"vc vc-" + phase + (big ? " big" : "")} role="region" aria-label="Voice Vent">
       <audio ref={audio} autoPlay />
       <div className="vc-orb" aria-hidden="true">
         <span />
@@ -189,19 +189,19 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
       <div className="vc-text">
         {phase === "idle" && (
           <>
-            <b>{big ? `Talk to ${otherName} out loud` : "Prefer to talk?"}</b>
-            <small>Voice only, no camera. Your number and identity stay private.</small>
+            <b>{big ? `Voice Vent with ${otherName}` : "Prefer to talk it out?"}</b>
+            <small>Talk inside Ventiy over the internet. Voice only, no camera, no phone numbers.</small>
           </>
         )}
         {phase === "calling" && (
           <>
-            <b>Calling {otherName}…</b>
+            <b>Inviting {otherName} to a Voice Vent…</b>
             <small>Waiting for them to pick up.</small>
           </>
         )}
         {phase === "incoming" && (
           <>
-            <b>{otherName} is calling you</b>
+            <b>{otherName} wants to Voice Vent</b>
             <small>Voice only. You can decline and keep texting.</small>
           </>
         )}
@@ -213,14 +213,14 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
         )}
         {phase === "live" && (
           <>
-            <b>On a call with {otherName}</b>
+            <b>Voice Vent with {otherName}</b>
             <small aria-live="off">{clock(secs)}</small>
           </>
         )}
         {phase === "ended" && (
           <>
-            <b>Call ended</b>
-            <small>{note || "You can call again any time."}</small>
+            <b>Voice Vent ended</b>
+            <small>{note || "You can start another any time."}</small>
           </>
         )}
         {phase !== "ended" && note && <small className="vc-note">{note}</small>}
@@ -228,7 +228,7 @@ export function VoiceCall({ chatId, me, other, otherName, open, big }: { chatId:
       <div className="vc-btns">
         {(phase === "idle" || phase === "ended") && open && (
           <button type="button" className="vc-go" onClick={start} disabled={!me}>
-            📞 {phase === "ended" ? "Call again" : "Start voice call"}
+            🎙 {phase === "ended" ? "Start again" : "Start Voice Vent"}
           </button>
         )}
         {phase === "incoming" && (

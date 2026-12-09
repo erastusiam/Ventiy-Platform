@@ -169,7 +169,7 @@ export default function Lobby() {
                     <div>
                       <b>{t.pseudo}</b>
                       <small>
-                        {t.via === "voice" ? "🎙 call" : "💬 chat"} · {THEY[t.want][0]} · {t.topic === "Anything" ? "any topic" : t.topic} · {mins(t.at)}
+                        {t.via === "voice" ? "🎙 Voice Vent" : "💬 chat"} · {THEY[t.want][0]} · {t.topic === "Anything" ? "any topic" : t.topic} · {mins(t.at)}
                       </small>
                       {good && <em>Good match for you</em>}
                     </div>
@@ -206,7 +206,7 @@ export default function Lobby() {
                 {(
                   [
                     ["text", "💬 Text chat", "Type at your own pace. Nobody hears your voice."],
-                    ["voice", "🎙 Voice call", "Talk out loud, audio only. No camera, no phone number."],
+                    ["voice", "🎙 Voice Vent", "Talk it out inside Ventiy. Voice only: no camera, no phone number."],
                   ] as [Via, string, string][]
                 ).map(([v, label, sub]) => (
                   <label key={v} className={"lv-want" + (via === v ? " on" : "")}>
@@ -240,7 +240,7 @@ export default function Lobby() {
               </div>
               <h3>
                 {LOOKING[want]}
-                {via === "voice" ? " for a voice call" : ""}…
+                {via === "voice" ? " for a Voice Vent" : ""}…
               </h3>
               <p>
                 {topic === "Anything" ? "Any topic" : topic} · {waited}s

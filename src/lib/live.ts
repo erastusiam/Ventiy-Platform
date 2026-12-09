@@ -61,6 +61,12 @@ export interface ChatMeta { id: string; members: string[]; pseudos: Record<strin
 
 /** A voice call inside a one-to-one chat. Signalling for WebRTC goes through the database; audio goes peer to peer. */
 export interface Call { sid: string; from: string; status: "ringing" | "live" | "ended"; offer?: string; answer?: string; endedBy?: string; at: number }
+/** Someone sitting in a room's Circle (group voice). sess changes on every join, so connections restart cleanly. */
+export interface CircleMember { uid: string; pseudo: string; sess: string; muted: boolean; seen: number }
+/** The WebRTC handshake between two people in a Circle. a is always the smaller uid and makes the offer. */
+export interface Pair { a: string; b: string; offer?: string; answer?: string }
+export const CIRCLE_MAX = 8;
+const CIRCLE_FRESH = 60_000;
 export const CARE = "\u2063ventiy-care"; // a message that renders as a Ventiy care card
 
 export const MAX_MSG = 500;
@@ -103,6 +109,14 @@ export interface Live {
   hangUp(chatId: string, sid: string, me: Me): Promise<void>;
   sendIce(chatId: string, sid: string, me: Me, cand: string): Promise<void>;
   watchIce(chatId: string, sid: string, from: string, cb: (cand: string) => void): () => void;
+  watchCircle(room: string, cb: (m: CircleMember[]) => void): () => void;
+  joinCircle(room: string, me: Me, sess: string): () => void;
+  setCircleMuted(room: string, me: Me, muted: boolean): Promise<void>;
+  watchPair(room: string, pid: string, cb: (p: Pair | null) => void): () => void;
+  offerPair(room: string, pid: string, a: string, b: string, offer: string): Promise<void>;
+  answerPair(room: string, pid: string, answer: string): Promise<void>;
+  sendPairIce(room: string, pid: string, me: Me, cand: string): Promise<void>;
+  watchPairIce(room: string, pid: string, from: string, cb: (cand: string) => void): () => void;
 }
 
 /* ---------------- Firebase: real time for everyone ---------------- */
@@ -286,6 +300,45 @@ function firebaseLive(): Live {
       const q = query(collection(d, "chats", chatId, "calls", sid, "ice"), where("from", "==", from));
       return onSnapshot(q, (snap) => snap.docChanges().forEach((ch) => ch.type === "added" && cb(ch.doc.data().c)), () => {});
     },
+    watchCircle(room, cb) {
+      return onSnapshot(
+        collection(d, "rooms", room, "circle"),
+        (snap) => cb(snap.docs.map((x) => ({ ...(x.data() as Omit<CircleMember, "uid" | "seen">), uid: x.id, seen: ms(x.data().seen) })).filter((m) => Date.now() - m.seen < CIRCLE_FRESH && !blocked().includes(m.uid))),
+        () => cb([]),
+      );
+    },
+    joinCircle(room, me, sess) {
+      const ref = doc(d, "rooms", room, "circle", me.uid);
+      const beat = (muted?: boolean) => setDoc(ref, { pseudo: me.pseudo, sess, seen: serverTimestamp(), ...(muted === undefined ? {} : { muted }) }, { merge: true }).catch(() => {});
+      beat(false);
+      const t = window.setInterval(() => beat(), 20_000);
+      const bye = () => deleteDoc(ref).catch(() => {});
+      window.addEventListener("pagehide", bye);
+      return () => {
+        window.clearInterval(t);
+        window.removeEventListener("pagehide", bye);
+        bye();
+      };
+    },
+    async setCircleMuted(room, me, muted) {
+      await updateDoc(doc(d, "rooms", room, "circle", me.uid), { muted, seen: serverTimestamp() }).catch(() => {});
+    },
+    watchPair(room, pid, cb) {
+      return onSnapshot(doc(d, "rooms", room, "pairs", pid), (x) => cb(x.exists() ? (x.data() as Pair) : null), () => cb(null));
+    },
+    async offerPair(room, pid, a, b, offer) {
+      await setDoc(doc(d, "rooms", room, "pairs", pid), { a, b, offer, at: serverTimestamp() });
+    },
+    async answerPair(room, pid, ans) {
+      await updateDoc(doc(d, "rooms", room, "pairs", pid), { answer: ans });
+    },
+    async sendPairIce(room, pid, me, cand) {
+      await addDoc(collection(d, "rooms", room, "pairs", pid, "ice"), { from: me.uid, c: cand });
+    },
+    watchPairIce(room, pid, from, cb) {
+      const q = query(collection(d, "rooms", room, "pairs", pid, "ice"), where("from", "==", from));
+      return onSnapshot(q, (snap) => snap.docChanges().forEach((ch) => ch.type === "added" && cb(ch.doc.data().c)), () => {});
+    },
     async report(where, msg, me, reason) {
       await addDoc(collection(d, "reports"), { where, msgId: msg.id, about: msg.uid, text: msg.text.slice(0, 500), reason: reason.slice(0, 200), by: me.uid, at: serverTimestamp() });
     },
@@ -323,6 +376,12 @@ function demoLive(): Live {
   // Another tab's localStorage write can land after its broadcast, so also re-read when storage changes.
   window.addEventListener("storage", (e) => {
     const k = e.key || "";
+    const pice = k.match(/^ventiy\.live\.pice\.([^.]+)\.(.+)$/);
+    if (pice) return subs.forEach((f) => f({ t: "pice", pid: pice[1], from: pice[2] }));
+    const circ = k.match(/^ventiy\.live\.circle\.(.+)$/);
+    if (circ) return subs.forEach((f) => f({ t: "circle", room: circ[1] }));
+    const pr = k.match(/^ventiy\.live\.pair\.(.+)$/);
+    if (pr) return subs.forEach((f) => f({ t: "pair", pid: pr[1] }));
     const ice = k.match(/^ventiy\.live\.ice\.([^.]+)\.(.+)$/);
     if (ice) return subs.forEach((f) => f({ t: "ice", sid: ice[1], from: ice[2] }));
     const m = k.match(/^ventiy\.live\.(room|chat|chatmsg|call)\.(.+)$/);
@@ -511,6 +570,72 @@ function demoLive(): Live {
         seen = list.length;
       };
       const h = (e: { t: string; [k: string]: unknown }) => e.t === "ice" && e.sid === sid && e.from === from && f();
+      subs.add(h);
+      f();
+      return () => subs.delete(h);
+    },
+    watchCircle(room, cb) {
+      const f = () => cb(Object.values(read<Record<string, CircleMember>>("circle." + room, {})).filter((m) => Date.now() - m.seen < CIRCLE_FRESH && !blocked().includes(m.uid)));
+      const h = (e: { t: string; room?: unknown }) => e.t === "circle" && e.room === room && f();
+      subs.add(h);
+      f();
+      const t = window.setInterval(f, 10_000);
+      return () => (subs.delete(h), window.clearInterval(t));
+    },
+    joinCircle(room, me, sess) {
+      const put = (patch: Partial<CircleMember> | null) => {
+        const all = read<Record<string, CircleMember>>("circle." + room, {});
+        if (patch) all[me.uid] = Object.assign({ uid: me.uid, pseudo: me.pseudo, sess, muted: false }, all[me.uid], patch, { seen: Date.now() });
+        else delete all[me.uid];
+        write("circle." + room, all);
+        emit({ t: "circle", room });
+      };
+      put({ sess, muted: false });
+      const t = window.setInterval(() => put({}), 20_000);
+      const bye = () => put(null);
+      window.addEventListener("pagehide", bye);
+      return () => {
+        window.clearInterval(t);
+        window.removeEventListener("pagehide", bye);
+        bye();
+      };
+    },
+    async setCircleMuted(room, me, muted) {
+      const all = read<Record<string, CircleMember>>("circle." + room, {});
+      if (all[me.uid]) all[me.uid] = { ...all[me.uid], muted, seen: Date.now() };
+      write("circle." + room, all);
+      emit({ t: "circle", room });
+    },
+    watchPair(_room, pid, cb) {
+      const f = () => cb(read<Pair | null>("pair." + pid, null));
+      const h = (e: { t: string; pid?: unknown }) => e.t === "pair" && e.pid === pid && f();
+      subs.add(h);
+      f();
+      return () => subs.delete(h);
+    },
+    async offerPair(_room, pid, a, b, offer) {
+      write("pair." + pid, { a, b, offer });
+      emit({ t: "pair", pid });
+    },
+    async answerPair(_room, pid, ans) {
+      const p = read<Pair | null>("pair." + pid, null);
+      if (p) write("pair." + pid, { ...p, answer: ans });
+      emit({ t: "pair", pid });
+    },
+    async sendPairIce(_room, pid, me, cand) {
+      const k = `pice.${pid}.${me.uid}`;
+      write(k, [...read<string[]>(k, []), cand]);
+      emit({ t: "pice", pid, from: me.uid });
+    },
+    watchPairIce(_room, pid, from, cb) {
+      const k = `pice.${pid}.${from}`;
+      let seen = 0;
+      const f = () => {
+        const list = read<string[]>(k, []);
+        list.slice(seen).forEach(cb);
+        seen = list.length;
+      };
+      const h = (e: { t: string; [k: string]: unknown }) => e.t === "pice" && e.pid === pid && e.from === from && f();
       subs.add(h);
       f();
       return () => subs.delete(h);
